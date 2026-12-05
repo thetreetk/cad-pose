@@ -115,6 +115,11 @@ func _load_model(bytes: PackedByteArray) -> void:
 		return
 	model = doc.generate_scene(state)
 	add_child(model)
+	var size := Vector3.ZERO
+	for m in model.find_children("*", "MeshInstance3D", true, false):
+		size = size.max((m.global_transform * m.get_aabb()).size)
+	if maxf(size.x, maxf(size.y, size.z)) > 200.0:  # millimetres in a metres format: a person needs metres
+		model.scale = Vector3.ONE * 0.001
 	_setup()
 
 
@@ -141,6 +146,7 @@ func _setup() -> void:
 	glass.albedo_color = Color(0.85, 0.6, 0.35, 0.14)
 	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_floor()
+	_solid()
 	_player()
 	_runs()
 	_trail_and_panes()
@@ -149,6 +155,14 @@ func _setup() -> void:
 	var shot := _arg("screenshot", "")
 	if not shot.is_empty():
 		_save_frame(shot)
+
+
+func _solid() -> void:
+	# Equipment and walls stop you; pipes and fittings don't (you ride those). One simplified
+	# convex hull per part: a capsule against a dense CAD trimesh drops to 5 fps.
+	for m in model.find_children("*", "MeshInstance3D", true, false):
+		if not see_through.has(m):
+			(m as MeshInstance3D).create_convex_collision(true, true)
 
 
 func _has_any(s: String, words: Array) -> bool:
