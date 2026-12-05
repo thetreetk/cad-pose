@@ -186,6 +186,12 @@ func _setup() -> void:
 	if "--ride" in OS.get_cmdline_user_args() and runs.size() > 0:
 		_set_mode("ride")
 	print("walk: model %s, %d pipe runs" % [box.size, runs.size()])
+	if "--list-parts" in OS.get_cmdline_user_args():
+		# for checking part names: node name, mesh name, and what the cards will say
+		for m in model.find_children("*", "MeshInstance3D", true, false):
+			print("part: %s | mesh %s | %s" % [m.name, m.mesh.resource_name if m.mesh else "", _part_label(m)])
+		for i in stops.size():
+			print("run %d stops: %s" % [i + 1, ", ".join(stops[i].map(func(x): return x.name))])
 	var shot := _arg("screenshot", "")
 	if not shot.is_empty():
 		_save_frame(shot)
@@ -481,7 +487,14 @@ func _part_label(m: Node) -> String:
 		if hit:
 			return _base_name(hit.get_string(1)).replace("_", " ")
 		n = n.get_parent()
-	return _base_name(String(m.name)).replace("_", " ").strip_edges()
+	var t := _base_name(String(m.name))
+	# Godot renames a duplicate node ("X" -> "X2") but not its mesh: trust the mesh's own name
+	# when the node name is just that plus a copy digit.
+	if m is MeshInstance3D and m.mesh and m.mesh.resource_name != "":
+		var r := _base_name(m.mesh.resource_name)
+		if r != "" and t.begins_with(r) and t.length() - r.length() <= 2 and (t == r or t.substr(r.length()).is_valid_int()):
+			t = r
+	return t.replace("_", " ").strip_edges()
 
 
 var _names := {}
@@ -604,6 +617,7 @@ func _inch(v: float) -> String:
 func _find_stops() -> void:
 	stops.clear()
 	run_od.clear()
+	_names.clear()  # every node is loaded by now
 	for c in runs:
 		var list: Array = []
 		for p in parts:

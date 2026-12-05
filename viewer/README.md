@@ -32,6 +32,7 @@ godot --path viewer res://walk.tscn -- --model=path/to/system.glb [--zones=zones
   Runs shorter than 0.15 m (or 40% of a small model) are dropped, and tanks or vessels are never pipes. Condensate lines (water)
   stay in the model but are not ridden: parts named drain, hose or condensate, or thinner
   than `--min-pipe-mm` (default 15 mm), are left out of the pipe runs.
+- `--list-parts` prints every part's node name, mesh name and card label, then each run's stops.
 - E shows the part number when the model has one (`07_item7_ELBOW-050:1` reads `ELBOW-050`).
 - On a fresh checkout run `godot --headless --path viewer --import` once, so the character loads.
 - A zones file colours the air by where it is. The first box that holds a point wins.
