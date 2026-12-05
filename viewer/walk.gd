@@ -626,6 +626,7 @@ func _find_stops() -> void:
 	_names.clear()  # every node is loaded by now
 	for c in runs:
 		var list: Array = []
+		var items := {}
 		for p in parts:
 			var m: MeshInstance3D = p[0]
 			var own := (_part_label(m) + "/" + String(m.name)).to_lower()
@@ -643,12 +644,17 @@ func _find_stops() -> void:
 			if c.sample_baked(off).distance_to(p[1]) > 0.06:
 				continue
 			var label := part_label(m) if String(m.name).contains("10242") else _part_label(m)
-			var dup := false
-			for s in list:
-				if absf(s.off - off) < 0.05 and s.name == label:
-					dup = true
-			if not dup:
-				list.append({"off": off, "name": label})
+			# one stop per item instance: all meshes of one item share the stop nearest the run
+			var key := _item_of(m)
+			var d: float = c.sample_baked(off).distance_to(p[1])
+			if items.has(key):
+				if d < items[key].d:
+					items[key].off = off
+					items[key].d = d
+				continue
+			items[key] = {"off": off, "name": label, "d": d}
+		for k in items:
+			list.append(items[k])
 		list.sort_custom(func(x, y): return x.off < y.off)
 		# one part, one stop: a valve's body, handle and caps are the same valve
 		var merged: Array = []
@@ -657,6 +663,18 @@ func _find_stops() -> void:
 				merged.append(st)
 		stops.append(merged)
 		run_od.append(_run_od(c))
+
+
+func _item_of(m: Node) -> Node:
+	# the outermost "NN_itemN_..." node above a mesh: one placed copy of one part
+	var re := RegEx.create_from_string("^\\d+_item\\d+_")
+	var best: Node = m
+	var n := m
+	while n and n != model:
+		if re.search(String(n.name)):
+			best = n
+		n = n.get_parent()
+	return best
 
 
 func _run_od(c: Curve3D) -> float:
@@ -824,6 +842,7 @@ func _zone_hud(z: int) -> void:
 func _set_mode(m: String) -> void:
 	mode = m
 	ride_vel = 0.0
+	_card_run = -1  # a fresh ride starts without the last card
 	var riding := m == "ride"
 	tech.visible = not riding
 	helper.visible = not riding
