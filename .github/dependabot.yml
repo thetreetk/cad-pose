@@ -1,11 +1,19 @@
+# One grouped pull request per ecosystem per month, to keep noise low.
 version: 2
 updates:
   - package-ecosystem: cargo
     directory: /screens
     schedule: {interval: monthly}
+    groups: {all: {patterns: ["*"]}}
   - package-ecosystem: pip
     directory: /backend
     schedule: {interval: monthly}
+    groups: {all: {patterns: ["*"]}}
+  - package-ecosystem: pip
+    directory: /cad
+    schedule: {interval: monthly}
+    groups: {all: {patterns: ["*"]}}
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: monthly}
+    groups: {all: {patterns: ["*"]}}
