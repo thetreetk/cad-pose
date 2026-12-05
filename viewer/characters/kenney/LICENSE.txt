@@ -1,0 +1,4 @@
+character.glb and Textures/colormap.png: Kenney, Starter Kit 3D Platformer
+https://github.com/KenneyNL/Starter-Kit-3D-Platformer
+Models and textures are CC0 1.0 (public domain); the kit code is MIT.
+Used as a stand-in walker until cad-pose has its own character.

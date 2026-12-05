@@ -8,3 +8,28 @@ Godot 4.7 project that loads one glTF/GLB at run time and frames it.
 Add `--screenshot=out.png` to save one frame and quit.
 
 Drag to orbit, right-drag or shift-drag to pan, wheel to zoom.
+
+## Walk mode
+
+Walk through the model as a person, then hop into its pipes and ride them.
+
+```sh
+godot --path viewer res://walk.tscn -- --model=path/to/system.glb [--zones=zones.json] [--title="My system"]
+```
+
+- WASD walk, Shift run, click and move the mouse to look (Esc lets go), E names the part you look at.
+- R hops into the nearest pipe and rides it to the end with the pipes and fittings see-through.
+  J (or R) jumps out beside the pipe, T picks the next pipe run, Space pauses, Q quits.
+- Pipe runs come from the model itself: straight, thin pieces (or meshes named tube/pipe)
+  are chained end to end when their ends are within 22 mm.
+- A zones file colours the air by where it is. The first box that holds a point wins.
+  A see-through pane marks each place a pipe crosses into a new zone, and the helper
+  bulb at your shoulder takes the colour of the pipe next to you:
+
+```json
+{"zones": [
+  {"name": "Raw air · hot, wet, oily", "color": "#e1251b", "min": [-3, -1, -3], "max": [3, 4, 3]}
+]}
+```
+
+The walker is Kenney's CC0 character (`characters/kenney/`).
