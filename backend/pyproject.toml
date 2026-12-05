@@ -5,7 +5,7 @@ description = "Backend for a pipe builder that prices what you draw"
 license = "MIT OR Apache-2.0"
 requires-python = ">=3.12"
 dependencies = [
-  "fastapi==0.115.6",
+  "fastapi==0.165.0",
   "uvicorn==0.34.0",
 ]
 
