@@ -18,8 +18,8 @@ const TECH_FACE := 0.0              # extra turn so the walker faces where it wa
 # Real-scale people, so the CAD reads at true size. Heights are US adult averages
 # (CDC NHANES 2015-2018: men 175.4 cm, women 161.3 cm). G switches between them.
 const AVATARS := [
-	{"name": "Average US man", "height": 1.754, "scene": "res://characters/quaternius/Superhero_Male_FullBody.gltf", "anims": "res://characters/quaternius/UAL1_Standard.glb", "dress": true},
-	{"name": "Average US woman", "height": 1.613, "scene": "res://characters/quaternius/Superhero_Female_FullBody.gltf", "anims": "res://characters/quaternius/UAL1_Standard.glb", "dress": true},
+	{"name": "Average US man", "height": 1.754, "scene": "res://characters/quaternius/Superhero_Male_FullBody.gltf", "anims": "res://characters/quaternius/UAL1_Standard.glb", "dress": true, "hair": "res://characters/quaternius/Hair_SimpleParted.gltf"},
+	{"name": "Average US woman", "height": 1.613, "scene": "res://characters/quaternius/Superhero_Female_FullBody.gltf", "anims": "res://characters/quaternius/UAL1_Standard.glb", "dress": true, "hair": "res://characters/quaternius/Hair_Buns.gltf"},
 	{"name": "Generic person", "height": 1.754, "scene": "res://characters/mannequiny/mannequiny.glb", "anims": ""},
 ]
 const ANIM_NAMES := {"idle": ["idle_loop", "idle"], "walk": ["walk_loop", "walk", "run"], "run": ["jog_fwd_loop", "sprint_loop", "run"]}
@@ -290,11 +290,36 @@ func _avatar(i: int) -> void:
 	if h > 0.01:
 		tech.scale = Vector3.ONE * (height / h)
 	_dress(tech, a.get("dress", false))
+	if a.has("hair"):
+		_hair(tech, a.hair)
 	var cs: CollisionShape3D = player.get_child(0)
 	(cs.shape as CapsuleShape3D).height = height
 	cs.position.y = height * 0.5
 	if info:
 		info.text = "You are: %s, %s" % [a.name, _feet(height)]
+
+
+func _hair(n: Node3D, path: String) -> void:
+	# hair is skinned to the same rig, so its mesh moves into the person's skeleton as-is
+	# (tied back on the woman: loose long hair near running machinery is a shop-floor hazard)
+	var skel: Skeleton3D = null
+	for sk in n.find_children("*", "Skeleton3D", true, false):
+		skel = sk
+	if skel == null:
+		return
+	var src: Node = load(path).instantiate()
+	for mi in src.find_children("*", "MeshInstance3D", true, false):
+		mi.get_parent().remove_child(mi)
+		skel.add_child(mi)
+		mi.skeleton = NodePath("..")
+		# the free pack's hair texture is grey, made to be tinted: give it a natural brown
+		for k in mi.mesh.get_surface_count():
+			var m: Material = mi.get_active_material(k)
+			if m is StandardMaterial3D:
+				var t: StandardMaterial3D = m.duplicate()
+				t.albedo_color = Color("#5a3d27")
+				mi.set_surface_override_material(k, t)
+	src.free()
 
 
 func _dress(n: Node3D, on: bool) -> void:
