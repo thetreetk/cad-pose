@@ -22,7 +22,9 @@ const AVATARS := [
 	{"name": "Average US woman", "height": 1.613, "scene": "res://characters/quaternius/Superhero_Female_FullBody.gltf", "anims": "res://characters/quaternius/UAL1_Standard.glb", "dress": true, "hair": "res://characters/quaternius/Hair_Buns.gltf"},
 	{"name": "Generic person", "height": 1.754, "scene": "res://characters/mannequiny/mannequiny.glb", "anims": ""},
 ]
-const ANIM_NAMES := {"idle": ["idle_loop", "idle"], "walk": ["walk_loop", "walk", "run"], "run": ["jog_fwd_loop", "sprint_loop", "run"]}
+# Godot's importer strips "_Loop" ("Idle_Loop" -> "Idle"), so both spellings are listed.
+# Exact names are tried before partial ones: "idle" must not pick "Crouch_Idle".
+const ANIM_NAMES := {"idle": ["idle_loop", "idle"], "walk": ["walk_loop", "walk", "run"], "run": ["jog_fwd_loop", "jog_fwd", "sprint_loop", "sprint", "run"]}
 const WALK := 1.6
 const RUN := 3.2
 const RIDE := 0.35                  # meters per second inside a pipe
@@ -955,14 +957,28 @@ func _play(word: String, rate: float) -> void:
 	if anim == null:
 		return
 	var names := anim.get_animation_list()
+	var pick := ""
 	for want in ANIM_NAMES.get(word, [word]):
 		for a in names:
-			if String(a).to_lower().contains(want):
-				if anim.current_animation != a:
-					anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
-					anim.play(a, 0.25)
-				anim.speed_scale = rate
-				return
+			if String(a).to_lower() == want:
+				pick = a
+				break
+		if pick != "":
+			break
+	if pick == "":
+		for want in ANIM_NAMES.get(word, [word]):
+			for a in names:
+				if String(a).to_lower().contains(want) and not String(a).to_lower().contains("crouch"):
+					pick = a
+					break
+			if pick != "":
+				break
+	if pick == "":
+		return
+	if anim.current_animation != pick:
+		anim.get_animation(pick).loop_mode = Animation.LOOP_LINEAR
+		anim.play(pick, 0.25)
+	anim.speed_scale = rate
 
 
 func _ride(dt: float) -> void:
