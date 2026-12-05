@@ -1,0 +1,13 @@
+Human characters and animations for Free Air 3D.
+
+Superhero_Male_FullBody.gltf, Superhero_Female_FullBody.gltf (+ .bin and textures):
+  "Universal Base Characters" [Standard, free] by Quaternius
+  https://quaternius.com/packs/universalbasecharacters.html
+
+UAL1_Standard.glb:
+  "Universal Animation Library" [Standard, free] by Quaternius (no root motion version)
+  https://quaternius.com/packs/universalanimationlibrary.html
+
+License: CC0 1.0 Universal (public domain dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+Both packs' own license files say CC0. Credit is not required but given: Models by @Quaternius.
