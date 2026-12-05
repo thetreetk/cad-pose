@@ -1,0 +1,45 @@
+# cad-pose
+
+A skeleton for a pipe builder that prices what you draw: place equipment,
+connect it with parts that check their own joints, and get a priced list out
+of the model.
+
+Early and small on purpose. Every piece builds, is tested, and is easy to
+replace.
+
+| Folder | What | Stack |
+| --- | --- | --- |
+| `backend/` | Parts, assemblies, joint check, pricing, projects, HTTP API | Python 3.12, FastAPI, SQLite |
+| `screens/` | The app screens, desktop or browser | Rust, egui, WebAssembly |
+| `viewer/` | 3D view of glTF models made from CAD | Godot 4.7 |
+| `cad/` | Example parts as STEP + GLB | CadQuery |
+
+How the pieces fit: [docs/architecture.md](docs/architecture.md).
+
+## Run it
+
+```sh
+cd backend
+uv venv && uv pip install -e '.[dev]'
+.venv/bin/python -m cadpose.seed ../var/cadpose.db
+CADPOSE_DB=../var/cadpose.db .venv/bin/uvicorn --factory cadpose.api:from_env
+```
+
+API docs at http://localhost:8000/docs. For the screens, in another shell:
+`cd screens && cargo run` (desktop) or `trunk serve` (browser, port 8080).
+
+Or everything in one container: `docker compose up --build`, then open
+http://localhost:8000.
+
+## Tests
+
+```sh
+cd backend && .venv/bin/pytest
+cd screens && cargo test
+cd cad && pip install -r requirements.txt && pytest
+```
+
+## License
+
+Dual licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at
+your option. Contributions are accepted under the same terms.

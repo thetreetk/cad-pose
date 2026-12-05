@@ -1,0 +1,146 @@
+{
+  "_note": "Made-up demo data. Numbers and prices are examples only.",
+  "settings": {
+    "labor_rate": "100.00",
+    "currency": "USD",
+    "run_rate": "9.50",
+    "corner_price": "6.00"
+  },
+  "price_rules": [
+    {
+      "category": "fitting",
+      "markup": "0.30"
+    },
+    {
+      "category": "pipe",
+      "markup": "0.30"
+    },
+    {
+      "category": "valve",
+      "markup": "0.25"
+    }
+  ],
+  "parts": [
+    {
+      "sku": "DEMO-PIPE-050",
+      "name": "Pipe 1/2 in, per ft",
+      "category": "pipe",
+      "unit": "ft",
+      "cost": "2.10",
+      "ports": [
+        {
+          "name": "end A",
+          "size": "1/2",
+          "thread": "NPT",
+          "gender": "male"
+        },
+        {
+          "name": "end B",
+          "size": "1/2",
+          "thread": "NPT",
+          "gender": "male"
+        }
+      ]
+    },
+    {
+      "sku": "DEMO-ELB-050",
+      "name": "Elbow 90 1/2 in",
+      "category": "fitting",
+      "cost": "3.40",
+      "ports": [
+        {
+          "name": "end A",
+          "size": "1/2",
+          "thread": "NPT",
+          "gender": "female"
+        },
+        {
+          "name": "end B",
+          "size": "1/2",
+          "thread": "NPT",
+          "gender": "female"
+        }
+      ]
+    },
+    {
+      "sku": "DEMO-TEE-050",
+      "name": "Tee 1/2 in",
+      "category": "fitting",
+      "cost": "4.20",
+      "ports": [
+        {
+          "name": "run A",
+          "size": "1/2",
+          "thread": "NPT",
+          "gender": "female"
+        },
+        {
+          "name": "run B",
+          "size": "1/2",
+          "thread": "NPT",
+          "gender": "female"
+        },
+        {
+          "name": "branch",
+          "size": "1/2",
+          "thread": "NPT",
+          "gender": "female"
+        }
+      ]
+    },
+    {
+      "sku": "DEMO-BV-050",
+      "name": "Ball valve 1/2 in",
+      "category": "valve",
+      "cost": "14.75",
+      "ports": [
+        {
+          "name": "inlet",
+          "size": "1/2",
+          "thread": "NPT",
+          "gender": "female"
+        },
+        {
+          "name": "outlet",
+          "size": "1/2",
+          "thread": "NPT",
+          "gender": "female"
+        }
+      ]
+    }
+  ],
+  "equipment": [
+    {
+      "model": "Demo tank",
+      "kind": "tank",
+      "ports": [
+        {
+          "name": "drain",
+          "size": "1/2",
+          "thread": "NPT",
+          "gender": "female"
+        }
+      ]
+    }
+  ],
+  "assemblies": [
+    {
+      "name": "Drain drop with shut-off",
+      "labor_hours": "0.5",
+      "items": [
+        {
+          "sku": "DEMO-PIPE-050",
+          "qty": "2"
+        },
+        {
+          "sku": "DEMO-ELB-050",
+          "qty": "1"
+        },
+        {
+          "sku": "DEMO-BV-050",
+          "qty": "1"
+        }
+      ]
+    }
+  ]
+}

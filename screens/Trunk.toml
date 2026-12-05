@@ -1,0 +1,6 @@
+[build]
+filehash = false
+
+# `trunk serve` passes /api to a backend running on :8000.
+[[proxy]]
+backend = "http://localhost:8000/api/"
