@@ -62,6 +62,7 @@ var segs_all: Array = []            # {a, b, od} straight air pipe pieces
 var stops: Array = []               # per run: [{off, name}] parts the pipe passes through
 var next_stop := 0
 var stop_hold := 0.0
+var ride_vel := 0.0                 # m/s along the pipe, eased toward what W/S ask for
 var speed := 1.0                    # +1 forward, -1 back, 0 stopped
 var branches: Array = []            # [[run, offset]] you can switch to at the current spot
 var anim: AnimationPlayer
@@ -124,7 +125,8 @@ func _parse_zones(text: String) -> void:
 	for z in d.zones:
 		var lo := Vector3(z.min[0], z.min[1], z.min[2])
 		var hi := Vector3(z.max[0], z.max[1], z.max[2])
-		zones.append({"name": str(z.name), "color": Color(str(z.get("color", "#e9f2ff"))), "box": AABB(lo, hi - lo)})
+		zones.append({"name": str(z.name), "color": Color(str(z.get("color", "#e9f2ff"))), "box": AABB(lo, hi - lo),
+			"scfm": float(z.get("scfm", 0)), "psig": float(z.get("psig", 100)), "t_f": float(z.get("T_F", 68))})
 	if mode != "load":
 		_trail_and_panes()
 
@@ -606,6 +608,30 @@ func _od_at(p: Vector3) -> float:
 	return best
 
 
+# Sch 40 steel pipe, outside -> inside diameter in inches (ASME B36.10 NPS 1/4 to 6).
+const SCH40 := [[0.540, 0.364], [0.675, 0.493], [0.840, 0.622], [1.050, 0.824], [1.315, 1.049],
+	[1.660, 1.380], [1.900, 1.610], [2.375, 2.067], [2.875, 2.469], [3.500, 3.068],
+	[4.500, 4.026], [5.563, 5.047], [6.625, 6.065]]
+
+
+func _air_fts(p: Vector3) -> float:
+	# How fast the air moves here, from the zone's flow ("scfm", "psig", "T_F" in the zones
+	# file) and the pipe's Sch 40 bore. Free air is squeezed by pressure and grows with heat.
+	var z := zone_of(p)
+	if z < 0 or zones[z].scfm <= 0.0:
+		return 0.0
+	var od_in := _od_at(p) / 0.0254
+	var id_in: float = SCH40[0][1]
+	var best := 1e9
+	for row in SCH40:
+		if absf(row[0] - od_in) < best:
+			best = absf(row[0] - od_in)
+			id_in = row[1]
+	var acfm: float = zones[z].scfm * 14.7 / (zones[z].psig + 14.7) * (zones[z].t_f + 460.0) / 528.0
+	var area := PI * pow(id_in / 12.0, 2) / 4.0
+	return acfm / area / 60.0
+
+
 func _branch_label(k: int) -> String:
 	# where a branch leads: the air zone at its far end, else the run number
 	var i: int = branches[k][0]
@@ -717,6 +743,7 @@ func _zone_hud(z: int) -> void:
 # ---------- modes ----------
 func _set_mode(m: String) -> void:
 	mode = m
+	ride_vel = 0.0
 	var riding := m == "ride"
 	tech.visible = not riding
 	helper.visible = not riding
@@ -778,7 +805,9 @@ func _hud_text() -> void:
 		hud.text = "WALK  ·  %s  ·  you: %s, %s\nWASD walk · click + mouse look · Shift run · E what is this?%s · G change person · Q quit" % [title, AVATARS[avatar_i].name, _feet(height), hop]
 	elif mode == "ride":
 		var c: Curve3D = runs[run_i]
-		hud.text = "RIDE  ·  pipe run %d of %d  ·  %.1f of %.1f m\nhold W to walk the pipe, S back (Shift hurries) · 1-3 take a branch where it splits · N/B next/previous stop · J jump out · M map" % [run_i + 1, runs.size(), ride_off, c.get_baked_length()]
+		var air := _air_fts(c.sample_baked(ride_off))
+		var air_txt := ("  ·  air rushing past %.0f ft/s" % air) if air > 0.0 else ""
+		hud.text = "RIDE  ·  pipe run %d of %d  ·  %.1f of %.1f m%s\nhold W to walk the pipe, S back (Shift hurries) · 1-3 take a branch where it splits · N/B next/previous stop · J jump out · M map" % [run_i + 1, runs.size(), ride_off, c.get_baked_length(), air_txt]
 
 
 # ---------- input ----------
@@ -949,10 +978,15 @@ func _ride(dt: float) -> void:
 		step += 1.0
 	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
 		step -= 1.0
-	if step != 0.0:
-		speed = step
 	var hurry := 3.0 if Input.is_key_pressed(KEY_SHIFT) else 1.0
-	ride_off = clampf(ride_off + RIDE * step * hurry * dt, 0.0, L)
+	# ease in and out like a person walking: speed up gently, stop a little quicker
+	var target := RIDE * step * hurry
+	ride_vel = move_toward(ride_vel, target, dt * (1.5 if absf(target) > absf(ride_vel) else 2.5))
+	if absf(ride_vel) > 0.001:
+		speed = signf(ride_vel)
+	ride_off = clampf(ride_off + ride_vel * dt, 0.0, L)
+	if ride_off <= 0.0 or ride_off >= L:
+		ride_vel = 0.0
 	# reaching a stop going forward: hold a moment and show what it is
 	var list: Array = stops[run_i]
 	if speed > 0 and next_stop < list.size() and ride_off >= list[next_stop].off:
