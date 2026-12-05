@@ -479,7 +479,7 @@ func _part_label(m: Node) -> String:
 	while n and n != model:
 		var hit := re.search(String(n.name))
 		if hit:
-			return hit.get_string(1).replace("_", " ")
+			return _base_name(hit.get_string(1)).replace("_", " ")
 		n = n.get_parent()
 	return _base_name(String(m.name)).replace("_", " ").strip_edges()
 
@@ -488,15 +488,29 @@ var _names := {}
 
 
 func _base_name(raw: String) -> String:
-	# Drop the copy numbers that CAD and Godot add: "VALVE-B (2)2" -> "VALVE-B", ":1" / "_1",
-	# and Godot's glued digit "NIP-A2" -> "NIP-A" when "NIP-A" is a name in the model too.
+	# Drop the copy numbers that CAD and Godot add, again and again until none is left:
+	# "VALVE-B (2)2" -> "VALVE-B", "X (4)" -> "X", ":1" / "_1" / ".001", and Godot's glued
+	# digit "NIP-A2" -> "NIP-A" when "NIP-A" is also a (cleaned) name in the model.
 	if _names.is_empty():
 		for n in model.find_children("*", "", true, false):
-			_names[String(n.name)] = true
-	var t := RegEx.create_from_string("\\s*\\(\\d+\\)\\d*$|[:_]\\d+$").sub(raw, "", true)
+			_names[_strip_copies(String(n.name))] = true
+	var t := _strip_copies(raw)
 	for k in [1, 2]:
-		if t.length() > k + 2 and t.right(k).is_valid_int() and _names.has(t.left(t.length() - k)):
-			return t.left(t.length() - k)
+		if t.length() > k + 2 and t.right(k).is_valid_int():
+			var base := _strip_copies(t.left(t.length() - k))
+			if _names.has(base):
+				return base
+	return t
+
+
+func _strip_copies(raw: String) -> String:
+	var re := RegEx.create_from_string("\\s*\\(\\d+\\)\\s*\\d*\\s*$|[:_.]\\d+\\s*$|\\s+\\d+\\s*$")
+	var t := raw.strip_edges()
+	while true:
+		var u := re.sub(t, "", false).strip_edges()
+		if u == t or u == "":
+			return t
+		t = u
 	return t
 
 
@@ -611,7 +625,7 @@ func _find_stops() -> void:
 			var label := part_label(m) if String(m.name).contains("10242") else _part_label(m)
 			var dup := false
 			for s in list:
-				if absf(s.off - off) < 0.05:
+				if absf(s.off - off) < 0.05 and s.name == label:
 					dup = true
 			if not dup:
 				list.append({"off": off, "name": label})
@@ -1025,8 +1039,16 @@ func _play(word: String, rate: float) -> void:
 	anim.speed_scale = rate
 
 
+var _card_run := -1
+
+
 func _ride(dt: float) -> void:
 	var c: Curve3D = runs[run_i]
+	if _card_run != run_i:
+		# a new run: the last run's card does not belong here
+		_card_run = run_i
+		card.visible = false
+		stop_hold = 0.0
 	var L := c.get_baked_length()
 	if stop_hold > 0.0:
 		stop_hold -= dt
