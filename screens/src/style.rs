@@ -1,14 +1,16 @@
 //! One light look: gray ground, white rounded cards, one accent color.
+//! Colors are the tokens in docs/design/README.md.
 
 use egui::{Color32, CornerRadius, Frame, Margin, Stroke};
 
-pub const ACCENT: Color32 = Color32::from_rgb(0x2f, 0x6f, 0xeb);
-pub const ACCENT_SOFT: Color32 = Color32::from_rgb(0xe3, 0xec, 0xfd);
-pub const GROUND: Color32 = Color32::from_rgb(0xee, 0xf0, 0xf3);
+pub const ACCENT: Color32 = Color32::from_rgb(0x3b, 0x5b, 0xdb);
+pub const ACCENT_SOFT: Color32 = Color32::from_rgb(0xe7, 0xec, 0xfb);
+pub const GROUND: Color32 = Color32::from_rgb(0xe9, 0xe9, 0xee);
 pub const CARD: Color32 = Color32::WHITE;
-pub const LINE: Color32 = Color32::from_rgb(0xdd, 0xe0, 0xe6);
-pub const INK: Color32 = Color32::from_rgb(0x1d, 0x1f, 0x23);
-pub const INK_DIM: Color32 = Color32::from_rgb(0x5c, 0x60, 0x68);
+pub const FIELD: Color32 = Color32::from_rgb(0xf4, 0xf4, 0xf7);
+pub const LINE: Color32 = Color32::from_rgb(0xe2, 0xe2, 0xe8);
+pub const INK: Color32 = Color32::from_rgb(0x1d, 0x1d, 0x1f);
+pub const INK_DIM: Color32 = Color32::from_rgb(0x5c, 0x5c, 0x63);
 pub const GREEN: Color32 = Color32::from_rgb(0x1a, 0x7f, 0x4b);
 pub const RED: Color32 = Color32::from_rgb(0xc4, 0x1e, 0x2a);
 
@@ -20,6 +22,8 @@ pub fn apply(ctx: &egui::Context) {
         let v = &mut s.visuals;
         v.panel_fill = GROUND;
         v.window_fill = CARD;
+        v.extreme_bg_color = FIELD;
+        v.widgets.inactive.bg_stroke = Stroke::new(1.0, LINE);
         v.override_text_color = Some(INK);
         v.selection.bg_fill = ACCENT_SOFT;
         v.selection.stroke = Stroke::new(1.0, ACCENT);

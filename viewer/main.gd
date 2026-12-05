@@ -2,9 +2,11 @@ extends Node3D
 ## Loads one glTF/GLB model at run time and frames it.
 ## Web build: pass ?model=URL in the page address.
 ## Desktop: pass --model=PATH_OR_URL after `--` on the command line.
+## Add --screenshot=PNG_PATH to save one frame and quit (for docs and tests).
 
 @onready var model_root: Node3D = $Model
-@onready var camera: OrbitCamera = $Camera
+# Untyped on purpose: works on a fresh checkout before Godot builds its class cache.
+@onready var camera = $Camera
 
 
 func _ready() -> void:
@@ -18,15 +20,19 @@ func _ready() -> void:
 		_load_bytes(FileAccess.get_file_as_bytes(src))
 
 
+func _user_arg(name: String) -> String:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--%s=" % name):
+			return arg.trim_prefix("--%s=" % name)
+	return ""
+
+
 func _model_source() -> String:
 	if OS.has_feature("web"):
 		var q: Variant = JavaScriptBridge.eval(
 			"new URLSearchParams(window.location.search).get('model') || ''", true)
 		return str(q)
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--model="):
-			return arg.trim_prefix("--model=")
-	return ""
+	return _user_arg("model")
 
 
 func _fetch(url: String) -> void:
@@ -56,6 +62,17 @@ func _load_bytes(bytes: PackedByteArray) -> void:
 	var box := _bounds(scene)
 	camera.frame(box)
 	print("Loaded model, size %s" % box.size)
+	var shot := _user_arg("screenshot")
+	if not shot.is_empty():
+		_save_frame(shot)
+
+
+func _save_frame(path: String) -> void:
+	for i in 5:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(path)
+	print("Saved %s" % path)
+	get_tree().quit()
 
 
 func _bounds(node: Node) -> AABB:

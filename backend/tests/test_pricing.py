@@ -54,3 +54,9 @@ def test_quick_estimate():
 def test_quick_estimate_refuses_negative():
     with pytest.raises(ValueError):
         quick_estimate(Estimate(D("0"), D("-1"), D("1"), 0, D("0"), D("0")))
+
+
+def test_quick_estimate_with_nothing_placed_shows_cents():
+    out = quick_estimate(Estimate(D("0"), D("0"), D("1"), 0, D("1"), D("0")))
+    assert out["units"] == "0.00"
+    assert out["total"] == "0.00"

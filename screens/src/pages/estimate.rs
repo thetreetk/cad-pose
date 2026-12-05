@@ -46,13 +46,13 @@ impl Estimate {
                     ui.end_row();
                 }
                 ui.label("Run length");
-                ui.text_edit_singleline(&mut self.run_length);
+                ui.add(egui::TextEdit::singleline(&mut self.run_length).desired_width(80.0));
                 ui.end_row();
                 ui.label("Corners");
                 ui.add(egui::DragValue::new(&mut self.corners).range(0..=999));
                 ui.end_row();
                 ui.label("Safety margin %");
-                ui.text_edit_singleline(&mut self.margin_pct);
+                ui.add(egui::TextEdit::singleline(&mut self.margin_pct).desired_width(80.0));
                 ui.end_row();
             });
             if ui.button("Price it").clicked() {

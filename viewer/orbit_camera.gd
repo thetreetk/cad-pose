@@ -4,8 +4,8 @@ extends Camera3D
 
 var target := Vector3.ZERO
 var distance := 4.0
-var yaw := 0.8
-var pitch := -0.5
+var yaw := 0.7
+var pitch := -0.35
 
 
 func _ready() -> void:
@@ -14,7 +14,9 @@ func _ready() -> void:
 
 func frame(box: AABB) -> void:
 	target = box.get_center()
-	distance = max(box.get_longest_axis_size() * 1.8, 0.1)
+	# Fit the bounding sphere inside the vertical field of view, with a margin.
+	var radius: float = max(box.size.length() / 2.0, 0.001)
+	distance = radius / sin(deg_to_rad(fov) / 2.0)
 	near = distance / 1000.0
 	far = distance * 100.0
 	_apply()

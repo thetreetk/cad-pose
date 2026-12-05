@@ -85,10 +85,11 @@ def quick_estimate(e: Estimate) -> dict:
         raise ValueError("inputs cannot be negative")
     run = cents(e.run_length * e.run_rate)
     corners = cents(dec(e.corners) * e.corner_price)
-    subtotal = e.units + run + corners
+    units = cents(e.units)
+    subtotal = units + run + corners
     margin = cents(subtotal * e.margin)
     return {
-        "units": str(e.units),
+        "units": str(units),
         "run": str(run),
         "corners": str(corners),
         "subtotal": str(subtotal),

@@ -5,7 +5,22 @@ connect it with parts that check their own joints, and get a priced list out
 of the model.
 
 Early and small on purpose. Every piece builds, is tested, and is easy to
-replace.
+replace. Work in progress: see the [roadmap](docs/roadmap.md) and the
+[design book](docs/design/README.md).
+
+<p>
+  <img src="docs/img/system.png" alt="Three drain drops snapped onto one header, in the 3D view" width="58%">
+  <img src="docs/img/prefab.png" alt="One drain drop prefab: tee, riser, ball valve, elbow" width="20%">
+</p>
+
+A prefab (one drain drop, right) multiplied and snapped onto a header (left),
+made by `cad/prefab_drain_drop.py` and shown in the Godot viewer.
+
+<p>
+  <img src="docs/img/estimate.png" alt="Quick estimate screen" width="48%">
+</p>
+
+The quick estimate screen. Demo parts and made-up prices.
 
 | Folder | What | Stack |
 | --- | --- | --- |
@@ -15,6 +30,7 @@ replace.
 | `cad/` | Example parts as STEP + GLB | CadQuery |
 
 How the pieces fit: [docs/architecture.md](docs/architecture.md).
+How it should look and feel: [docs/design/README.md](docs/design/README.md).
 
 ## Run it
 
