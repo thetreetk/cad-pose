@@ -32,7 +32,7 @@ The quick estimate screen. Demo parts and made-up prices.
 | Folder | What | Stack |
 | --- | --- | --- |
 | `backend/` | Parts, assemblies, joint check, pricing, projects, HTTP API | Python 3.12, FastAPI, SQLite |
-| `builder/` | Ports, thread checks, snapping, floor datum | Python 3.12, standard library only |
+| `builder/` | Ports, thread checks, snapping, floor datum, drawing balloon layout | Python 3.12, numpy |
 | `screens/` | The app screens, desktop or browser | Rust, egui, WebAssembly |
 | `viewer/` | 3D view of glTF models made from CAD | Godot 4.7 |
 | `cad/` | Example parts as STEP + GLB | CadQuery |

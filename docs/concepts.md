@@ -61,6 +61,14 @@ Failures are listed as problems; they never stop the build.
 - Locating a part follows the **3-2-1 principle**: three points fix a plane,
   two a line in it, one a point on that line.
 
+## 2D install drawings
+
+Each prefab or portion gets a plain hidden-line view (front, side, top or an
+iso, picked automatically by what shows the parts best), with one numbered
+balloon per bill-of-materials line and a 1-inch scale bar. Parts too small to
+read go to close-ups, with the parts they join drawn as phantom lines. Balloon
+placement is pure rules, listed in the design book's "2D face".
+
 ## Same-shape families
 
 The same box on four legs comes in a thousand sizes. Each prefab gets a

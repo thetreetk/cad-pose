@@ -13,7 +13,7 @@ Where this is going. No dates: each step ships when it is solid.
 ## Toward 0.2
 
 - **Builder core:** thread sizes, port snapping, joint checks with thread
-  make-up, and the floor datum are in `builder/`. Next: finding ports on
+  make-up, the floor datum and the drawing balloon layout are in `builder/`. Next: finding ports on
   STEP geometry, thread-taper ports, near-miss checks, seating, prefab and
   system files, linked copies, a builder MCP server.
 - **Two packaged forms:** a viewer to look at a build, and the builder app to
@@ -23,6 +23,6 @@ Where this is going. No dates: each step ships when it is solid.
 
 ## Later
 
-- Detailed mode: real maker CAD (STEP) in, a 2D drawing with numbered
-  balloons and a parts list out.
+- Detailed mode: maker CAD (STEP) in, plain pane views with auto view
+  choice, close-ups and phantom context, and a parts list out.
 - Views for the people around a job: owner, installer, customer.

@@ -92,6 +92,27 @@ The accent here is a neutral placeholder. Each install can theme it.
 - Control height is 32 in the app and 46 on phones.
 - Touch targets are at least 44.
 
+## The 2D face (install drawings)
+
+Plain black-and-white hidden-line views, one per sheet, sized by the picture's width W.
+The numbers live in `builder/cadpose_builder/balloons.py`.
+
+- **Frame:** padded by 0.18 of the drawing's largest extent, aspect 1.6 : 1, with at
+  least 0.11 W of room above and below for balloons. The bottom 0.08 of the height is the
+  footer band; the lower-left 0.22 W x 0.14 H corner holds the scale bar.
+- **Balloons:** one per bill-of-materials number, radius 0.016 W, bold number. At least
+  1.2 radii between balloons and 0.5 radii clear of model lines; never inside a part's
+  outline.
+- **Leaders:** steep first (straight up, then 10 degree steps out to about 60 degrees),
+  above the part before below, 0.10 to 0.18 W long (then 0.20 to 0.24 W). Arrowheads at
+  least 0.02 W apart. A leader never crosses another leader, passes through a balloon,
+  runs along a model line or crosses another numbered part.
+- **Close-ups:** a part smaller than 0.0125 W on a whole-build sheet, or one that fits
+  nowhere, goes to a close-up of at most 4 parts. Neighbours it joins are drawn as thin
+  gray phantom lines (#9a9aa0) up to 25 mm from the joint.
+- **Scale bar:** the shortest whole-inch bar at least 40 px long; the sheet states a
+  standard scale (2:1, 1:1, 1:2, 1:5, ...).
+
 ## Layout
 
 - **App:** one top menu bar on every screen. Content sits in cards on the ground color. Tables are dense, with numbers right-aligned in mono.
