@@ -18,9 +18,9 @@ godot --path viewer res://walk.tscn -- --model=path/to/system.glb [--zones=zones
 ```
 
 - WASD walk, Shift run, click and move the mouse to look (Esc lets go), E names the part you look at.
-- R hops into the nearest pipe and rides it with the pipes and fittings see-through.
-  W rides forward (hold Shift to hurry), S rides back, Space stops and goes. Each fitting or
-  valve the pipe passes is a stop: the ride pauses and names it (DIN EN 10242 fittings are
+- R hops into the nearest pipe with the pipes and fittings see-through. Nothing moves on its
+  own: hold W to walk the pipe forward, S to walk back (Shift hurries). Each fitting or
+  valve the pipe passes is a stop: a card names it (DIN EN 10242 fittings are
   decoded, e.g. "1-1/2" 90° elbow"), with the pipe size and air zone. N / B jump to the next /
   previous stop. At the end of a run, 1-3 switch into a pipe that branches off there.
   J jumps out beside the pipe, T picks the next run, M shows or hides the map, Q quits.

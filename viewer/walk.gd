@@ -5,7 +5,7 @@ extends Node3D
 ## Web:     walk.html?model=URL&zones=URL&title=TEXT  (export the "Web" preset with walk.tscn as main)
 ##
 ## WASD walk · click + mouse to look (Esc lets go) · Shift run · E what is this?
-## R hop into the nearest pipe. Riding: W forward (hold Shift to hurry), S back, Space stop/go,
+## R hop into the nearest pipe. In the pipe you walk it: hold W forward, S back (Shift hurries),
 ## N / B next / previous stop, 1-3 pick a branch at a junction, J jump out, T next run · M map · Q quit
 ##
 ## Pipes are found from the model itself: meshes named tube/pipe, or long thin straight meshes.
@@ -631,7 +631,7 @@ func _hud_text() -> void:
 		hud.text = "WALK  ·  %s\nWASD walk · click + mouse look · Shift run · E what is this?%s · Q quit" % [title, hop]
 	elif mode == "ride":
 		var c: Curve3D = runs[run_i]
-		hud.text = "RIDE  ·  pipe run %d of %d  ·  %.1f of %.1f m\nW forward (Shift hurry) · S back · Space stop/go · N/B next/previous stop · J jump out · T next run · M map" % [run_i + 1, runs.size(), ride_off, c.get_baked_length()]
+		hud.text = "RIDE  ·  pipe run %d of %d  ·  %.1f of %.1f m\nhold W to walk the pipe, S to walk back (Shift hurries) · N/B next/previous stop · J jump out · T next run · M map" % [run_i + 1, runs.size(), ride_off, c.get_baked_length()]
 
 
 # ---------- input ----------
@@ -663,15 +663,6 @@ func _unhandled_input(e: InputEvent) -> void:
 					ride_off = 0.0
 					_sync_stop()
 					_hud_text()
-			KEY_SPACE:
-				paused = not paused
-			KEY_W, KEY_UP:
-				speed = 1.0
-				paused = false
-			KEY_S, KEY_DOWN:
-				if mode == "ride":
-					speed = -1.0
-					paused = false
 			KEY_N:
 				_jump_stop(1)
 			KEY_B:
@@ -798,9 +789,16 @@ func _ride(dt: float) -> void:
 		stop_hold -= dt
 		if stop_hold <= 0.0:
 			card.visible = false
+	# you walk the pipe yourself: it only moves while W/S (or the arrows) are held
+	var step := 0.0
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		step += 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		step -= 1.0
+	if step != 0.0:
+		speed = step
 	var hurry := 3.0 if Input.is_key_pressed(KEY_SHIFT) else 1.0
-	if not paused and stop_hold <= 1.0:
-		ride_off = clampf(ride_off + RIDE * speed * hurry * dt, 0.0, L)
+	ride_off = clampf(ride_off + RIDE * step * hurry * dt, 0.0, L)
 	# reaching a stop going forward: hold a moment and show what it is
 	var list: Array = stops[run_i]
 	if speed > 0 and next_stop < list.size() and ride_off >= list[next_stop].off:
@@ -810,7 +808,7 @@ func _ride(dt: float) -> void:
 		_sync_stop()
 	var p := c.sample_baked(ride_off)
 	_hud_text()
-	if (ride_off >= L or ride_off <= 0.0) and not paused:
+	if ride_off >= L or ride_off <= 0.0:
 		_branches_here()
 		var txt := "End of the line. J jumps out."
 		for k in branches.size():
