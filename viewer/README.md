@@ -21,7 +21,9 @@ godot --path viewer res://walk.tscn -- --model=path/to/system.glb [--zones=zones
 - R hops into the nearest pipe and rides it to the end with the pipes and fittings see-through.
   J (or R) jumps out beside the pipe, T picks the next pipe run, Space pauses, Q quits.
 - Pipe runs come from the model itself: straight, thin pieces (or meshes named tube/pipe)
-  are chained end to end when their ends are within 22 mm.
+  are chained end to end when their ends are within 22 mm. Condensate lines (water) stay in
+  the model but are not ridden: anything named drain, hose or condensate, or thinner than
+  `--min-pipe-mm` (default 25 mm), is left out of the pipe runs.
 - A zones file colours the air by where it is. The first box that holds a point wins.
   A see-through pane marks each place a pipe crosses into a new zone, and the helper
   bulb at your shoulder takes the colour of the pipe next to you:

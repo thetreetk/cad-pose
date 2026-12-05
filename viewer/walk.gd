@@ -19,6 +19,8 @@ const RUN := 3.2
 const RIDE := 0.35                  # meters per second inside a pipe
 const JOIN := 0.22                  # pipe ends closer than this are treated as joined (fittings)
 const PIPE_WORDS := ["tube", "pipe", "rohr"]
+const CONDENSATE_WORDS := ["kondensat", "condensate", "drain", "hose", "schlauch"]
+const MIN_PIPE_MM := 25.0           # thinner lines are condensate/control lines: drawn, not ridden
 const FITTING_WORDS := ["din_en_10242", "fitting", "elbow", "tee", "union", "nipple", "coupling", "bushing", "valve", "layout_pipe", "layout_duct"]
 
 var model: Node3D
@@ -247,6 +249,9 @@ func _player() -> void:
 
 # ---------- pipe runs: chain straight pipe pieces end to end ----------
 func _runs() -> void:
+	# Air pipes only. Condensate lines (water) stay in the model but are not ridden for now:
+	# skipped by name (drain, hose, condensate) or by being thinner than --min-pipe-mm.
+	var min_d := float(_arg("min-pipe-mm", str(MIN_PIPE_MM))) / 1000.0
 	var segs: Array = []
 	for m in model.find_children("*", "MeshInstance3D", true, false):
 		var b: AABB = m.global_transform * m.get_aabb()
@@ -260,6 +265,10 @@ func _runs() -> void:
 			if i != ax:
 				others.append(s[i])
 		var thick: float = others.max()
+		if _has_any(String(model.get_path_to(m)).to_lower(), CONDENSATE_WORDS):
+			continue
+		if others.min() < min_d:
+			continue
 		var named := _has_any(String(m.name).to_lower(), PIPE_WORDS)
 		var thin_straight: bool = thick < 0.15 and s[ax] > thick * 5.0
 		if not (thin_straight and (named or s[ax] > 0.1)):
