@@ -48,6 +48,7 @@ var title := "cad-pose walk"
 var yaw := 0.0                     # face the model from the front
 var pitch := -0.3
 var mode := "load"
+var run_od: Array = []              # pipe OD of each run, metres
 var parts: Array = []               # [MeshInstance3D, center]
 var see_through: Array = []         # pipes and fittings, see-through while riding
 var solid_mats := {}
@@ -480,8 +481,23 @@ func _part_label(m: Node) -> String:
 		if hit:
 			return hit.get_string(1).replace("_", " ")
 		n = n.get_parent()
-	var clean := RegEx.create_from_string("\\s*\\(\\d+\\)\\d*$|:\\d+$|\\d+$")
-	return clean.sub(String(m.name), "", true).replace("_", " ").strip_edges()
+	return _base_name(String(m.name)).replace("_", " ").strip_edges()
+
+
+var _names := {}
+
+
+func _base_name(raw: String) -> String:
+	# Drop the copy numbers that CAD and Godot add: "VALVE-B (2)2" -> "VALVE-B", ":1" / "_1",
+	# and Godot's glued digit "NIP-A2" -> "NIP-A" when "NIP-A" is a name in the model too.
+	if _names.is_empty():
+		for n in model.find_children("*", "", true, false):
+			_names[String(n.name)] = true
+	var t := RegEx.create_from_string("\\s*\\(\\d+\\)\\d*$|[:_]\\d+$").sub(raw, "", true)
+	for k in [1, 2]:
+		if t.length() > k + 2 and t.right(k).is_valid_int() and _names.has(t.left(t.length() - k)):
+			return t.left(t.length() - k)
+	return t
 
 
 func _grow(segs: Array, pts: Array, at_end: bool) -> void:
@@ -573,11 +589,13 @@ func _inch(v: float) -> String:
 
 func _find_stops() -> void:
 	stops.clear()
+	run_od.clear()
 	for c in runs:
 		var list: Array = []
 		for p in parts:
 			var m: MeshInstance3D = p[0]
-			if _has_any((_part_label(m) + "/" + String(m.name)).to_lower(), CONDENSATE_WORDS):
+			var own := (_part_label(m) + "/" + String(m.name)).to_lower()
+			if _has_any(own, CONDENSATE_WORDS) or _has_any(own, VESSEL_WORDS):
 				continue
 			var b: AABB = m.global_transform * m.get_aabb()
 			if b.size.length() > 0.6 or b.size.length() < 0.01:
@@ -590,7 +608,7 @@ func _find_stops() -> void:
 			var off: float = c.get_closest_offset(p[1])
 			if c.sample_baked(off).distance_to(p[1]) > 0.06:
 				continue
-			var label := part_label(m)
+			var label := part_label(m) if String(m.name).contains("10242") else _part_label(m)
 			var dup := false
 			for s in list:
 				if absf(s.off - off) < 0.05:
@@ -598,7 +616,30 @@ func _find_stops() -> void:
 			if not dup:
 				list.append({"off": off, "name": label})
 		list.sort_custom(func(x, y): return x.off < y.off)
-		stops.append(list)
+		# one part, one stop: a valve's body, handle and caps are the same valve
+		var merged: Array = []
+		for st in list:
+			if merged.is_empty() or merged[-1].name != st.name:
+				merged.append(st)
+		stops.append(merged)
+		run_od.append(_run_od(c))
+
+
+func _run_od(c: Curve3D) -> float:
+	# the pipe a run is made of: the diameter covering most of its length (fittings are short)
+	var by_od := {}
+	for sg in segs_all:
+		var mid: Vector3 = (sg.a + sg.b) * 0.5
+		if c.sample_baked(c.get_closest_offset(mid)).distance_to(mid) < 0.03:
+			var key := snappedf(sg.od, 0.0005)
+			by_od[key] = by_od.get(key, 0.0) + sg.a.distance_to(sg.b)
+	var best := 0.0
+	var most := 0.0
+	for k in by_od:
+		if by_od[k] > most:
+			most = by_od[k]
+			best = k
+	return best
 
 
 func _od_at(p: Vector3) -> float:
@@ -625,7 +666,7 @@ func _air_fts(p: Vector3) -> float:
 	var z := zone_of(p)
 	if z < 0 or zones[z].scfm <= 0.0:
 		return 0.0
-	var od_in := _od_at(p) / 0.0254
+	var od_in: float = (run_od[run_i] if run_i < run_od.size() and run_od[run_i] > 0.0 else _od_at(p)) / 0.0254
 	var id_in: float = SCH40[0][1]
 	var best := 1e9
 	for row in SCH40:
@@ -894,7 +935,7 @@ func _show_stop(i: int) -> void:
 		return
 	var p: Vector3 = runs[run_i].sample_baked(list[i].off)
 	var z := zone_of(p)
-	card.text = "%s\n%s%s" % [list[i].name, pipe_size(_od_at(p)), ("  ·  " + zones[z].name) if z >= 0 else ""]
+	card.text = "%s\non %s%s" % [list[i].name, pipe_size(run_od[run_i]), ("  ·  " + zones[z].name) if z >= 0 else ""]
 	card.visible = true
 	stop_hold = 1.6
 
@@ -1016,7 +1057,7 @@ func _ride(dt: float) -> void:
 	var p := c.sample_baked(ride_off)
 	_hud_text()
 	_branches_here()
-	if ride_off >= L or ride_off <= 0.0:
+	if ride_off >= L - 0.02 or ride_off <= 0.0:
 		var txt := "End of the line. J jumps out."
 		for k in branches.size():
 			txt += "\n" + _branch_label(k)
@@ -1031,10 +1072,10 @@ func _ride(dt: float) -> void:
 		zone_now = -3
 	elif not card.visible:
 		var nxt := ""
-		if next_stop < list.size():
+		if next_stop < list.size() and list[next_stop].off < L - 0.02:
 			nxt = "Next: %s in %.2f m" % [list[next_stop].name, list[next_stop].off - ride_off]
 		var zz := zone_of(p)
-		info.text = "%s%s\n%s" % [pipe_size(_od_at(p)), ("  ·  " + zones[zz].name) if zz >= 0 else "", nxt]
+		info.text = "%s%s\n%s" % [pipe_size(run_od[run_i]), ("  ·  " + zones[zz].name) if zz >= 0 else "", nxt]
 		zone_now = -3
 	var fwd_sign := 1.0 if speed >= 0 else -1.0
 	var ahead := c.sample_baked(clampf(ride_off + 0.06 * fwd_sign, 0.0, L))
