@@ -44,6 +44,11 @@ godot --path viewer res://walk.tscn -- --model=path/to/system.glb [--zones=zones
 ]}
 ```
 
-The walker is "Mannequiny" by GDQuest and contributors, CC BY 4.0
-(`characters/mannequiny/`, via the Godot demo projects). Kenney's CC0 character is kept
-in `characters/kenney/` as a fallback.
+You walk as a real-size person so the CAD reads at true scale: an average US man
+(175.4 cm, 5'9") by default, an average US woman (161.3 cm, 5'4") or a generic person;
+heights are CDC NHANES 2015-2018 adult averages. G switches (or `--avatar=0|1|2`).
+The man and woman are Quaternius' Universal Base Characters with the Universal Animation
+Library (both CC0, `characters/quaternius/`), dressed in coveralls and boots by
+`characters/workwear.gdshader`. The generic person is "Mannequiny" by GDQuest and
+contributors, CC BY 4.0 (`characters/mannequiny/`). Kenney's CC0 character is kept in
+`characters/kenney/` as a fallback.

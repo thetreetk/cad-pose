@@ -14,8 +14,15 @@ extends Node3D
 ## First matching box wins. A see-through pane is drawn wherever a pipe crosses into a new zone,
 ## and the helper bulb next to you takes the colour of the pipe you are near.
 
-const TECH := "res://characters/mannequiny/mannequiny.glb"   # GDQuest, CC BY 4.0
 const TECH_FACE := 0.0              # extra turn so the walker faces where it walks
+# Real-scale people, so the CAD reads at true size. Heights are US adult averages
+# (CDC NHANES 2015-2018: men 175.4 cm, women 161.3 cm). G switches between them.
+const AVATARS := [
+	{"name": "Average US man", "height": 1.754, "scene": "res://characters/quaternius/Superhero_Male_FullBody.gltf", "anims": "res://characters/quaternius/UAL1_Standard.glb", "dress": true},
+	{"name": "Average US woman", "height": 1.613, "scene": "res://characters/quaternius/Superhero_Female_FullBody.gltf", "anims": "res://characters/quaternius/UAL1_Standard.glb", "dress": true},
+	{"name": "Generic person", "height": 1.754, "scene": "res://characters/mannequiny/mannequiny.glb", "anims": ""},
+]
+const ANIM_NAMES := {"idle": ["idle_loop", "idle"], "walk": ["walk_loop", "walk", "run"], "run": ["jog_fwd_loop", "sprint_loop", "run"]}
 const WALK := 1.6
 const RUN := 3.2
 const RIDE := 0.35                  # meters per second inside a pipe
@@ -58,6 +65,9 @@ var stop_hold := 0.0
 var speed := 1.0                    # +1 forward, -1 back, 0 stopped
 var branches: Array = []            # [[run, offset]] you can switch to at the current spot
 var anim: AnimationPlayer
+var avatar_i := 0
+var height := 1.754
+var workwear: Array = []            # ShaderMaterials that dress the person; feet height updated each frame
 var map_marker: MeshInstance3D
 var map_box: Control
 var card: Label
@@ -179,7 +189,8 @@ func _solid() -> void:
 	# Equipment and walls stop you; pipes and fittings don't (you ride those). One simplified
 	# convex hull per part: a capsule against a dense CAD trimesh drops to 5 fps.
 	for m in model.find_children("*", "MeshInstance3D", true, false):
-		if not see_through.has(m):
+		# walls are see-through glass and their hulls would fill the doorways, so you can walk in
+		if not see_through.has(m) and not String(m.name).to_lower().begins_with("wall"):
 			(m as MeshInstance3D).create_convex_collision(true, true)
 
 
@@ -254,6 +265,89 @@ func _glow(r: float, col: Color, energy: float) -> MeshInstance3D:
 	return mi
 
 
+func _avatar(i: int) -> void:
+	# swap in person i, scaled to its real height, with idle/walk/run animations
+	if tech:
+		tech.queue_free()
+	var a: Dictionary = AVATARS[i]
+	height = a.height
+	tech = load(a.scene).instantiate()
+	player.add_child(tech)
+	if a.anims != "":
+		# the animation library shares the 65 bone names, so its clips play as-is
+		var lib_src: Node = load(a.anims).instantiate()
+		var src: AnimationPlayer = lib_src.find_child("AnimationPlayer", true, false)
+		var ap := AnimationPlayer.new()
+		tech.add_child(ap)
+		ap.root_node = NodePath("..")
+		ap.add_animation_library("", src.get_animation_library("").duplicate(true))
+		lib_src.free()
+		anim = ap
+	else:
+		anim = tech.find_child("AnimationPlayer", true, false)
+	tech.scale = Vector3.ONE
+	var h := _rest_height(tech)
+	if h > 0.01:
+		tech.scale = Vector3.ONE * (height / h)
+	_dress(tech, a.get("dress", false))
+	var cs: CollisionShape3D = player.get_child(0)
+	(cs.shape as CapsuleShape3D).height = height
+	cs.position.y = height * 0.5
+	if info:
+		info.text = "You are: %s, %s" % [a.name, _feet(height)]
+
+
+func _dress(n: Node3D, on: bool) -> void:
+	# work coveralls and boots over the base body (these are learning CADs: dress for the shop floor)
+	workwear.clear()
+	if not on:
+		return
+	var sh: Shader = load("res://characters/workwear.gdshader")
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var nm := String(mi.name).to_lower()
+		if nm.contains("eye") or nm.contains("brow"):
+			continue
+		for k in mi.mesh.get_surface_count():
+			var old: Material = mi.get_active_material(k)
+			var m := ShaderMaterial.new()
+			m.shader = sh
+			if old is StandardMaterial3D and old.albedo_texture:
+				m.set_shader_parameter("skin_tex", old.albedo_texture)
+				m.set_shader_parameter("skin_tint", old.albedo_color)
+			m.set_shader_parameter("collar", height * 0.815)
+			m.set_shader_parameter("boot_top", height * 0.07)
+			mi.set_surface_override_material(k, m)
+			workwear.append(m)
+
+
+func _rest_height(n: Node3D) -> float:
+	# Height as loaded. The skeleton is the reliable measure (skinned mesh boxes can be off by
+	# the armature scale); the mesh box is used when it agrees with it, since it includes the crown.
+	var lo := 1e9
+	var hi := -1e9
+	for sk in n.find_children("*", "Skeleton3D", true, false):
+		for b in sk.get_bone_count():
+			var y: float = (sk.global_transform * sk.get_bone_global_pose(b)).origin.y
+			lo = minf(lo, y)
+			hi = maxf(hi, y)
+	var bones := (hi - lo) * 1.12 if hi > lo else 0.0
+	lo = 1e9
+	hi = -1e9
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var b: AABB = mi.global_transform * mi.get_aabb()
+		lo = minf(lo, b.position.y)
+		hi = maxf(hi, b.end.y)
+	var mesh := hi - lo if hi > lo else 0.0
+	if bones > 0.0 and mesh > bones * 0.85 and mesh < bones * 1.3:
+		return mesh
+	return bones if bones > 0.0 else mesh
+
+
+func _feet(m: float) -> String:
+	var inches := roundi(m / 0.0254)
+	return "%d'%d\" (%.2f m)" % [inches / 12, inches % 12, m]
+
+
 func _player() -> void:
 	player = CharacterBody3D.new()
 	var cs := CollisionShape3D.new()
@@ -263,25 +357,9 @@ func _player() -> void:
 	cs.shape = cap
 	cs.position.y = 0.85
 	player.add_child(cs)
-	tech = load(TECH).instantiate()
-	player.add_child(tech)
 	add_child(player)
-	# scale the walker to 1.75 m tall, measured from its skeleton (skinned mesh boxes are unreliable)
-	var h := 0.0
-	var skel: Skeleton3D = tech.find_child("*", true, false) as Skeleton3D
-	for n in tech.find_children("*", "Skeleton3D", true, false):
-		skel = n
-	if skel:
-		var lo := 1e9
-		var hi := -1e9
-		for i in skel.get_bone_count():
-			var y := (skel.global_transform * skel.get_bone_global_pose(i)).origin.y
-			lo = minf(lo, y)
-			hi = maxf(hi, y)
-		h = (hi - lo) * 1.12          # top bone is the head joint, not the crown
-	if h > 0.01:
-		tech.scale = Vector3.ONE * (1.75 / h)
-	anim = tech.find_child("AnimationPlayer", true, false)
+	avatar_i = clampi(int(_arg("avatar", "0")), 0, AVATARS.size() - 1)
+	_avatar(avatar_i)
 	player.global_position = Vector3(box.get_center().x, box.position.y, box.end.z + 1.6)
 	cam = Camera3D.new()
 	cam.near = 0.003
@@ -672,7 +750,7 @@ func _jump_out() -> void:
 func _hud_text() -> void:
 	if mode == "walk":
 		var hop := " · R hop in the nearest pipe" if runs.size() > 0 else ""
-		hud.text = "WALK  ·  %s\nWASD walk · click + mouse look · Shift run · E what is this?%s · Q quit" % [title, hop]
+		hud.text = "WALK  ·  %s  ·  you: %s, %s\nWASD walk · click + mouse look · Shift run · E what is this?%s · G change person · Q quit" % [title, AVATARS[avatar_i].name, _feet(height), hop]
 	elif mode == "ride":
 		var c: Curve3D = runs[run_i]
 		hud.text = "RIDE  ·  pipe run %d of %d  ·  %.1f of %.1f m\nhold W to walk the pipe, S back (Shift hurries) · 1-3 take a branch where it splits · N/B next/previous stop · J jump out · M map" % [run_i + 1, runs.size(), ride_off, c.get_baked_length()]
@@ -706,6 +784,11 @@ func _unhandled_input(e: InputEvent) -> void:
 					run_i = (run_i + 1) % runs.size()
 					ride_off = 0.0
 					_sync_stop()
+					_hud_text()
+			KEY_G:
+				if mode == "walk":
+					avatar_i = (avatar_i + 1) % AVATARS.size()
+					_avatar(avatar_i)
 					_hud_text()
 			KEY_N:
 				_jump_stop(1)
@@ -798,7 +881,7 @@ func _walk(dt: float) -> void:
 	player.move_and_slide()
 	if dir.length() > 0.1:
 		tech.rotation.y = lerp_angle(tech.rotation.y, atan2(dir.x, dir.z) + TECH_FACE, 10 * dt)
-	_play("run" if dir.length() > 0.1 else "idle", 1.4 if spd == RUN else 0.8)
+	_play("idle" if dir.length() < 0.1 else ("run" if spd == RUN else "walk"), 1.0)
 	var side := player.global_position + r * 0.55 + Vector3(0, 1.25 + sin(Time.get_ticks_msec() / 280.0) * 0.05, 0)
 	helper.global_position = helper.global_position.lerp(side, 1.0 - exp(-6 * dt))
 	if map_marker:
@@ -806,7 +889,9 @@ func _walk(dt: float) -> void:
 	var hz := _zone_near(helper.global_position, 1.6)
 	_paint(helper, hz)
 	_zone_hud(hz)
-	var pivot := player.global_position + Vector3(0, 1.5, 0)
+	for m in workwear:
+		m.set_shader_parameter("feet_y", player.global_position.y)
+	var pivot := player.global_position + Vector3(0, height * 0.86, 0)
 	var back := Vector3(sin(yaw) * cos(pitch), -sin(pitch), cos(yaw) * cos(pitch))
 	cam.global_position = cam.global_position.lerp(pivot + back * 2.6, 1.0 - exp(-10 * dt))
 	cam.look_at(pivot, Vector3.UP)
@@ -815,13 +900,15 @@ func _walk(dt: float) -> void:
 func _play(word: String, rate: float) -> void:
 	if anim == null:
 		return
-	for a in anim.get_animation_list():
-		if String(a).to_lower().contains(word):
-			if anim.current_animation != a:
-				anim.play(a, 0.25)
-				anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
-			anim.speed_scale = rate
-			return
+	var names := anim.get_animation_list()
+	for want in ANIM_NAMES.get(word, [word]):
+		for a in names:
+			if String(a).to_lower().contains(want):
+				if anim.current_animation != a:
+					anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+					anim.play(a, 0.25)
+				anim.speed_scale = rate
+				return
 
 
 func _ride(dt: float) -> void:
