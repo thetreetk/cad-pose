@@ -480,6 +480,12 @@ func _part_path(m: Node) -> String:
 
 func _part_label(m: Node) -> String:
 	# "07_item7_ELBOW-050:1" -> "ELBOW-050"; Godot's "TANK-A (11)2" -> "TANK-A".
+	# The mesh keeps the name the CAD gave it ("<file>_06_item6_<pn> (2)"); Godot only renames
+	# the node of a duplicate ("06_item6_<pn>2"), so read the mesh name first.
+	if m is MeshInstance3D and m.mesh and m.mesh.resource_name != "":
+		var hit_mesh := RegEx.create_from_string("(?:^|_)\\d+_item\\d+_(.+)$").search(m.mesh.resource_name)
+		if hit_mesh:
+			return _strip_copies(hit_mesh.get_string(1)).replace("_", " ")
 	var re := RegEx.create_from_string("^\\d+_item\\d+_(.+?)([:_]\\d+)?$")
 	var n := m
 	while n and n != model:
