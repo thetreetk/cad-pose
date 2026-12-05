@@ -32,7 +32,8 @@ const JOIN := 0.22                  # pipe ends closer than this are treated as 
 const PIPE_WORDS := ["tube", "pipe", "rohr"]
 const CONDENSATE_WORDS := ["kondensat", "condensate", "drain", "hose", "schlauch"]
 const MIN_PIPE_MM := 15.0           # thinner lines are condensate/control lines: drawn, not ridden (1/2" pipe is 21.3 mm)
-const MIN_RUN := 0.3                # metres: shorter chains are not offered as rides
+const MIN_RUN := 0.15               # metres: shorter chains are not offered as rides
+const VESSEL_WORDS := ["tank", "vessel", "receiver", "behälter", "kessel"]  # shells, not pipes
 const PART_MESHES := 8              # a node with more meshes than this is an assembly, not a part
 const FITTING_WORDS := ["din_en_10242", "fitting", "elbow", "tee", "union", "nipple", "coupling", "bushing", "valve", "layout_pipe", "layout_duct"]
 
@@ -419,7 +420,8 @@ func _runs() -> void:
 			if i != ax:
 				others.append(s[i])
 		var thick: float = others.max()
-		if _has_any(_part_path(m), CONDENSATE_WORDS):  # the part's own names, not the kit's ("tank_drain")
+		var own := (_part_label(m) + "/" + String(m.name)).to_lower()  # the part's own names, not the kit's ("tank_drain")
+		if _has_any(own, CONDENSATE_WORDS) or _has_any(own, VESSEL_WORDS):
 			continue
 		if others.min() < min_d:
 			continue
@@ -471,7 +473,7 @@ func _part_path(m: Node) -> String:
 
 func _part_label(m: Node) -> String:
 	# "07_item7_ELBOW-050:1" -> "ELBOW-050"; Godot's "TANK-A (11)2" -> "TANK-A".
-	var re := RegEx.create_from_string("^\\d+_item\\d+_(.+?)(:\\d+)?$")
+	var re := RegEx.create_from_string("^\\d+_item\\d+_(.+?)([:_]\\d+)?$")
 	var n := m
 	while n and n != model:
 		var hit := re.search(String(n.name))
@@ -547,6 +549,8 @@ func part_label(node: Node) -> String:
 				size_txt = "%s.%s" % [bits[3], bits[4].split("x")[0]]
 			var inch := _inch(float(size_txt)) if size_txt != "" else ""
 			return "%s %s (DIN EN 10242 %s)" % [inch, DIN_FITTINGS.get(code, "fitting"), code]
+	if RegEx.create_from_string("^\\d+_item\\d+_").search(raw):
+		return _part_label(node)  # "07_item7_ELBOW-050:1" -> "ELBOW-050"
 	var t := raw.replace("_", " ").replace("-", " ").strip_edges()
 	while t.length() > 0 and (t[-1].is_valid_int() or t[-1] == " " or t[-1] == "."):
 		t = t.substr(0, t.length() - 1)
@@ -573,8 +577,7 @@ func _find_stops() -> void:
 		var list: Array = []
 		for p in parts:
 			var m: MeshInstance3D = p[0]
-			var path := String(model.get_path_to(m)).to_lower()
-			if _has_any(path, CONDENSATE_WORDS):
+			if _has_any((_part_label(m) + "/" + String(m.name)).to_lower(), CONDENSATE_WORDS):
 				continue
 			var b: AABB = m.global_transform * m.get_aabb()
 			if b.size.length() > 0.6 or b.size.length() < 0.01:
