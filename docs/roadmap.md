@@ -12,8 +12,10 @@ Where this is going. No dates: each step ships when it is solid.
 
 ## Toward 0.2
 
-- **Builder core:** port snapping, thread-taper aware joints and near-miss
-  warnings, seating parts on a floor datum, prefab and system files.
+- **Builder core:** thread sizes, port snapping, joint checks with thread
+  make-up, and the floor datum are in `builder/`. Next: finding ports on
+  STEP geometry, thread-taper ports, near-miss checks, seating, prefab and
+  system files, linked copies, a builder MCP server.
 - **Two packaged forms:** a viewer to look at a build, and the builder app to
   make one. Everything needed ships inside the package.
 - **Simple 3D controls** in every 3D box (see the [design book](design/README.md)).

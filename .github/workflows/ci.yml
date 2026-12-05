@@ -23,6 +23,21 @@ jobs:
       - run: ruff format --check .
       - run: pytest
 
+  builder:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: builder
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -e '.[dev]'
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: pytest
+
   screens:
     runs-on: ubuntu-24.04
     defaults:
