@@ -28,4 +28,4 @@ VOLUME /data
 EXPOSE 8000
 USER nobody
 # Builds the demo database on first start, then serves.
-CMD ["sh", "-c", "[ -f \"$CADPOSE_DB\" ] || python -m cadpose.seed \"$CADPOSE_DB\"; exec uvicorn --factory cadpose.api:from_env --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "exec cadpose serve --host 0.0.0.0 --db \"$CADPOSE_DB\""]

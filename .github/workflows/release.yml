@@ -1,0 +1,26 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install 1.95.0 --profile minimal -t wasm32-unknown-unknown && rustup default 1.95.0
+      - name: Build the screens
+        run: |
+          curl -fsSL https://github.com/trunk-rs/trunk/releases/download/v0.22.2/trunk-x86_64-unknown-linux-musl.tar.gz | tar -xz -C /usr/local/bin
+          cd screens && trunk build --release --dist ../dist/screens
+      - name: Package
+        run: |
+          tar -czf "cadpose-screens-${GITHUB_REF_NAME}.tar.gz" -C dist screens
+          sha256sum cadpose-screens-*.tar.gz > SHA256SUMS
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" cadpose-screens-*.tar.gz SHA256SUMS --title "$GITHUB_REF_NAME" --notes-file .github/release-notes.md

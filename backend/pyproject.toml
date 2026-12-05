@@ -9,6 +9,9 @@ dependencies = [
   "uvicorn==0.55.0",
 ]
 
+[project.scripts]
+cadpose = "cadpose.cli:main"
+
 [project.optional-dependencies]
 dev = ["pytest==9.2.0", "httpx==0.29.0", "ruff==0.17.6"]
 

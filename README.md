@@ -45,14 +45,23 @@ How it should look and feel: [docs/design/README.md](docs/design/README.md).
 
 ## Run it
 
+With Homebrew (macOS or Linux):
+
+```sh
+brew tap thetreetk/cad-pose https://github.com/thetreetk/cad-pose
+brew install cad-pose
+cadpose serve          # http://127.0.0.1:8000, demo data in ~/.cadpose
+```
+
+From source:
+
 ```sh
 cd backend
 uv venv && uv pip install -e '.[dev]'
-.venv/bin/python -m cadpose.seed ../var/cadpose.db
-CADPOSE_DB=../var/cadpose.db .venv/bin/uvicorn --factory cadpose.api:from_env
+.venv/bin/cadpose serve
 ```
 
-API docs at http://localhost:8000/docs. For the screens, in another shell:
+API docs at http://127.0.0.1:8000/docs. For the screens, in another shell:
 `cd screens && cargo run` (desktop) or `trunk serve` (browser, port 8080).
 
 Or everything in one container: `docker compose up --build`, then open
