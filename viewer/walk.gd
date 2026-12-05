@@ -5,7 +5,8 @@ extends Node3D
 ## Web:     walk.html?model=URL&zones=URL&title=TEXT  (export the "Web" preset with walk.tscn as main)
 ##
 ## WASD walk · click + mouse to look (Esc lets go) · Shift run · E what is this?
-## R hop into the nearest pipe · while riding: J or R jump out, T next pipe run, Space pause · Q quit
+## R hop into the nearest pipe. Riding: W forward (hold Shift to hurry), S back, Space stop/go,
+## N / B next / previous stop, 1-3 pick a branch at a junction, J jump out, T next run · M map · Q quit
 ##
 ## Pipes are found from the model itself: meshes named tube/pipe, or long thin straight meshes.
 ## Optional zones file colours the air by where it is (see docs/walk-mode.md):
@@ -13,7 +14,8 @@ extends Node3D
 ## First matching box wins. A see-through pane is drawn wherever a pipe crosses into a new zone,
 ## and the helper bulb next to you takes the colour of the pipe you are near.
 
-const TECH := "res://characters/kenney/character.glb"
+const TECH := "res://characters/mannequiny/mannequiny.glb"   # GDQuest, CC BY 4.0
+const TECH_FACE := 0.0              # extra turn so the walker faces where it walks
 const WALK := 1.6
 const RUN := 3.2
 const RIDE := 0.35                  # meters per second inside a pipe
@@ -47,6 +49,17 @@ var helper: MeshInstance3D
 var zones: Array = []               # [{name, color, box: AABB}]
 var trail: Array = []               # [point, zone index] along every run
 var zone_now := -2
+var segs_all: Array = []            # {a, b, od} straight air pipe pieces
+var stops: Array = []               # per run: [{off, name}] parts the pipe passes through
+var next_stop := 0
+var stop_hold := 0.0
+var speed := 1.0                    # +1 forward, -1 back, 0 stopped
+var branches: Array = []            # [[run, offset]] you can switch to at the current spot
+var anim: AnimationPlayer
+var map_marker: MeshInstance3D
+var map_box: Control
+var card: Label
+var walk_test := "--walk-test" in OS.get_cmdline_user_args()   # for recordings: keep walking forward
 
 
 func _ready() -> void:
@@ -150,7 +163,10 @@ func _setup() -> void:
 	_player()
 	_runs()
 	_trail_and_panes()
+	_minimap()
 	_set_mode("walk")
+	if "--ride" in OS.get_cmdline_user_args() and runs.size() > 0:
+		_set_mode("ride")
 	print("walk: model %s, %d pipe runs" % [box.size, runs.size()])
 	var shot := _arg("screenshot", "")
 	if not shot.is_empty():
@@ -246,9 +262,24 @@ func _player() -> void:
 	cs.position.y = 0.85
 	player.add_child(cs)
 	tech = load(TECH).instantiate()
-	tech.scale = Vector3.ONE * 1.55
 	player.add_child(tech)
 	add_child(player)
+	# scale the walker to 1.75 m tall, measured from its skeleton (skinned mesh boxes are unreliable)
+	var h := 0.0
+	var skel: Skeleton3D = tech.find_child("*", true, false) as Skeleton3D
+	for n in tech.find_children("*", "Skeleton3D", true, false):
+		skel = n
+	if skel:
+		var lo := 1e9
+		var hi := -1e9
+		for i in skel.get_bone_count():
+			var y := (skel.global_transform * skel.get_bone_global_pose(i)).origin.y
+			lo = minf(lo, y)
+			hi = maxf(hi, y)
+		h = (hi - lo) * 1.12          # top bone is the head joint, not the crown
+	if h > 0.01:
+		tech.scale = Vector3.ONE * (1.75 / h)
+	anim = tech.find_child("AnimationPlayer", true, false)
 	player.global_position = Vector3(box.get_center().x, box.position.y, box.end.z + 1.6)
 	cam = Camera3D.new()
 	cam.near = 0.003
@@ -290,7 +321,8 @@ func _runs() -> void:
 		var c := b.get_center()
 		var h := Vector3.ZERO
 		h[ax] = s[ax] * 0.5
-		segs.append({"a": c - h, "b": c + h, "used": false})
+		segs.append({"a": c - h, "b": c + h, "used": false, "od": thick})
+	segs_all = segs
 	var made: Array = []
 	for start in segs:
 		if start.used:
@@ -308,6 +340,7 @@ func _runs() -> void:
 			c.add_point(p)
 		c.bake_interval = 0.01
 		runs.append(c)
+	_find_stops()
 
 
 func _grow(segs: Array, pts: Array, at_end: bool) -> void:
@@ -343,6 +376,114 @@ func _len(pts: Array) -> float:
 	for i in range(1, pts.size()):
 		l += pts[i - 1].distance_to(pts[i])
 	return l
+
+
+# ---------- what you pass on a ride ----------
+const NOMINAL := [[0.0213, "1/2\""], [0.0269, "3/4\""], [0.0337, "1\""], [0.0424, "1-1/4\""],
+	[0.0483, "1-1/2\""], [0.0603, "2\""], [0.0761, "2-1/2\""], [0.0889, "3\""], [0.1143, "4\""]]
+const DIN_FITTINGS := {"A1": "90° elbow", "A4": "90° street elbow", "B1": "tee", "C1": "cross",
+	"M2": "socket", "N8": "hex nipple", "N4": "reducing nipple", "N2": "close nipple", "P4": "bushing",
+	"T1": "cap", "T9": "plug", "U1": "union", "U2": "union", "U11": "union elbow", "G1": "45° elbow"}
+
+
+func pipe_size(od: float) -> String:
+	for n in NOMINAL:
+		if absf(od - n[0]) < 0.0035:
+			return "%s pipe (%.1f mm OD)" % [n[1], od * 1000.0]
+	return "%.0f mm OD pipe" % (od * 1000.0)
+
+
+func part_label(node: Node) -> String:
+	# Readable name for a CAD part. DIN EN 10242 malleable fittings are decoded (A1 = 90° elbow ...).
+	var raw := String(node.name)
+	var up := raw.to_upper()
+	var i := up.find("10242")
+	if i >= 0:
+		var bits := raw.substr(i).split("_", false)
+		# bits: 10242, year, code, size parts..., v
+		if bits.size() >= 3:
+			var code: String = bits[2].to_upper()
+			var size_txt := ""
+			if bits.size() >= 5:
+				size_txt = "%s.%s" % [bits[3], bits[4].split("x")[0]]
+			var inch := _inch(float(size_txt)) if size_txt != "" else ""
+			return "%s %s (DIN EN 10242 %s)" % [inch, DIN_FITTINGS.get(code, "fitting"), code]
+	var t := raw.replace("_", " ").replace("-", " ").strip_edges()
+	while t.length() > 0 and (t[-1].is_valid_int() or t[-1] == " " or t[-1] == "."):
+		t = t.substr(0, t.length() - 1)
+	return t if t != "" else String(node.get_parent().name)
+
+
+func _inch(v: float) -> String:
+	var whole := int(v)
+	var frac := v - whole
+	var f := ""
+	for pair in [[0.25, "1/4"], [0.375, "3/8"], [0.5, "1/2"], [0.75, "3/4"]]:
+		if absf(frac - pair[0]) < 0.01:
+			f = pair[1]
+	if whole > 0 and f != "":
+		return "%d-%s\"" % [whole, f]
+	if whole > 0:
+		return "%d\"" % whole
+	return f + "\""
+
+
+func _find_stops() -> void:
+	stops.clear()
+	for c in runs:
+		var list: Array = []
+		for p in parts:
+			var m: MeshInstance3D = p[0]
+			var path := String(model.get_path_to(m)).to_lower()
+			if _has_any(path, CONDENSATE_WORDS):
+				continue
+			var b: AABB = m.global_transform * m.get_aabb()
+			if b.size.length() > 0.6 or b.size.length() < 0.01:
+				continue
+			var nm := String(m.name).to_lower()
+			if nm.begins_with("aux") or nm.begins_with("wall") or nm.begins_with("floor"):
+				continue
+			if _has_any(nm, PIPE_WORDS) and not nm.contains("10242"):
+				continue
+			var off: float = c.get_closest_offset(p[1])
+			if c.sample_baked(off).distance_to(p[1]) > 0.06:
+				continue
+			var label := part_label(m)
+			var dup := false
+			for s in list:
+				if absf(s.off - off) < 0.05:
+					dup = true
+			if not dup:
+				list.append({"off": off, "name": label})
+		list.sort_custom(func(x, y): return x.off < y.off)
+		stops.append(list)
+
+
+func _od_at(p: Vector3) -> float:
+	var best := 0.0
+	var bd := 1e9
+	for s in segs_all:
+		var q := Geometry3D.get_closest_point_to_segment(p, s.a, s.b)
+		var d := q.distance_to(p)
+		if d < bd:
+			bd = d
+			best = s.od
+	return best
+
+
+func _branches_here() -> void:
+	# other pipe runs that start or pass within 30 cm of where you are
+	branches.clear()
+	var here: Vector3 = runs[run_i].sample_baked(ride_off)
+	for i in runs.size():
+		if i == run_i:
+			continue
+		var c: Curve3D = runs[i]
+		var off := c.get_closest_offset(here)
+		if c.sample_baked(off).distance_to(here) < 0.3:
+			branches.append([i, off])
+		if branches.size() >= 3:
+			return
 
 
 # ---------- zones: panes where the air changes, helper colour ----------
@@ -442,8 +583,19 @@ func _set_mode(m: String) -> void:
 			mi.material_override = solid_mats[mi]
 	if riding:
 		paused = false
+		speed = 1.0
 		_board_nearest()
+		_sync_stop()
+	if map_marker:
+		map_marker.visible = true
 	_hud_text()
+
+
+func _sync_stop() -> void:
+	next_stop = 0
+	var list: Array = stops[run_i] if run_i < stops.size() else []
+	while next_stop < list.size() and list[next_stop].off <= ride_off:
+		next_stop += 1
 
 
 func _board_nearest() -> void:
@@ -479,7 +631,7 @@ func _hud_text() -> void:
 		hud.text = "WALK  ·  %s\nWASD walk · click + mouse look · Shift run · E what is this?%s · Q quit" % [title, hop]
 	elif mode == "ride":
 		var c: Curve3D = runs[run_i]
-		hud.text = "RIDE  ·  pipe run %d of %d  ·  %.1f m of pipe\nSpace pause · J jump out · T next run · Q quit" % [run_i + 1, runs.size(), c.get_baked_length()]
+		hud.text = "RIDE  ·  pipe run %d of %d  ·  %.1f of %.1f m\nW forward (Shift hurry) · S back · Space stop/go · N/B next/previous stop · J jump out · T next run · M map" % [run_i + 1, runs.size(), ride_off, c.get_baked_length()]
 
 
 # ---------- input ----------
@@ -509,11 +661,65 @@ func _unhandled_input(e: InputEvent) -> void:
 				if mode == "ride":
 					run_i = (run_i + 1) % runs.size()
 					ride_off = 0.0
+					_sync_stop()
 					_hud_text()
 			KEY_SPACE:
 				paused = not paused
+			KEY_W, KEY_UP:
+				speed = 1.0
+				paused = false
+			KEY_S, KEY_DOWN:
+				if mode == "ride":
+					speed = -1.0
+					paused = false
+			KEY_N:
+				_jump_stop(1)
+			KEY_B:
+				_jump_stop(-1)
+			KEY_M:
+				if map_box:
+					map_box.visible = not map_box.visible
+			KEY_1, KEY_2, KEY_3:
+				var k: int = e.keycode - KEY_1
+				if mode == "ride" and k < branches.size():
+					run_i = branches[k][0]
+					ride_off = branches[k][1]
+					speed = 1.0
+					paused = false
+					_sync_stop()
+					_hud_text()
 			KEY_E:
 				_what_is_this()
+
+
+func _jump_stop(step: int) -> void:
+	if mode != "ride":
+		return
+	var list: Array = stops[run_i]
+	if list.is_empty():
+		return
+	if step > 0:
+		_sync_stop()
+		if next_stop < list.size():
+			ride_off = list[next_stop].off
+	else:
+		var i := list.size() - 1
+		while i >= 0 and list[i].off >= ride_off - 0.02:
+			i -= 1
+		ride_off = list[maxi(i, 0)].off
+	_sync_stop()
+	_show_stop(next_stop - 1)
+
+
+func _show_stop(i: int) -> void:
+	var list: Array = stops[run_i]
+	if i < 0 or i >= list.size():
+		return
+	var p: Vector3 = runs[run_i].sample_baked(list[i].off)
+	var z := zone_of(p)
+	card.text = "%s\n%s%s" % [list[i].name, pipe_size(_od_at(p)), ("  ·  " + zones[z].name) if z >= 0 else ""]
+	card.visible = true
+	stop_hold = 1.6
 
 
 func _what_is_this() -> void:
@@ -547,7 +753,7 @@ func _walk(dt: float) -> void:
 	var dir := Vector3.ZERO
 	var f := Vector3(-sin(yaw), 0, -cos(yaw))
 	var r := Vector3(cos(yaw), 0, -sin(yaw))
-	if Input.is_key_pressed(KEY_W): dir += f
+	if Input.is_key_pressed(KEY_W) or walk_test: dir += f
 	if Input.is_key_pressed(KEY_S): dir -= f
 	if Input.is_key_pressed(KEY_D): dir += r
 	if Input.is_key_pressed(KEY_A): dir -= r
@@ -558,14 +764,12 @@ func _walk(dt: float) -> void:
 	player.velocity.y -= 9.8 * dt
 	player.move_and_slide()
 	if dir.length() > 0.1:
-		tech.rotation.y = lerp_angle(tech.rotation.y, atan2(dir.x, dir.z), 10 * dt)
-	var ap: AnimationPlayer = tech.find_child("AnimationPlayer", true, false)
-	if ap:
-		var want := "walk" if dir.length() > 0.1 else "idle"
-		if ap.has_animation(want) and ap.current_animation != want:
-			ap.play(want, 0.2)
+		tech.rotation.y = lerp_angle(tech.rotation.y, atan2(dir.x, dir.z) + TECH_FACE, 10 * dt)
+	_play("run" if dir.length() > 0.1 else "idle", 1.4 if spd == RUN else 0.8)
 	var side := player.global_position + r * 0.55 + Vector3(0, 1.25 + sin(Time.get_ticks_msec() / 280.0) * 0.05, 0)
 	helper.global_position = helper.global_position.lerp(side, 1.0 - exp(-6 * dt))
+	if map_marker:
+		map_marker.global_position = player.global_position + Vector3(0, 1.0, 0)
 	var hz := _zone_near(helper.global_position, 1.6)
 	_paint(helper, hz)
 	_zone_hud(hz)
@@ -575,20 +779,59 @@ func _walk(dt: float) -> void:
 	cam.look_at(pivot, Vector3.UP)
 
 
+func _play(word: String, rate: float) -> void:
+	if anim == null:
+		return
+	for a in anim.get_animation_list():
+		if String(a).to_lower().contains(word):
+			if anim.current_animation != a:
+				anim.play(a, 0.25)
+				anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+			anim.speed_scale = rate
+			return
+
+
 func _ride(dt: float) -> void:
 	var c: Curve3D = runs[run_i]
 	var L := c.get_baked_length()
-	if not paused:
-		ride_off = minf(ride_off + RIDE * dt, L)
+	if stop_hold > 0.0:
+		stop_hold -= dt
+		if stop_hold <= 0.0:
+			card.visible = false
+	var hurry := 3.0 if Input.is_key_pressed(KEY_SHIFT) else 1.0
+	if not paused and stop_hold <= 1.0:
+		ride_off = clampf(ride_off + RIDE * speed * hurry * dt, 0.0, L)
+	# reaching a stop going forward: hold a moment and show what it is
+	var list: Array = stops[run_i]
+	if speed > 0 and next_stop < list.size() and ride_off >= list[next_stop].off:
+		_show_stop(next_stop)
+		next_stop += 1
+	elif speed < 0:
+		_sync_stop()
 	var p := c.sample_baked(ride_off)
-	if ride_off >= L and not paused:
-		info.text = "End of the line. Press J to jump out."
-	var ahead := c.sample_baked(minf(ride_off + 0.06, L))
-	var behind := c.sample_baked(maxf(ride_off - 0.05, 0.0))
+	_hud_text()
+	if (ride_off >= L or ride_off <= 0.0) and not paused:
+		_branches_here()
+		var txt := "End of the line. J jumps out."
+		for k in branches.size():
+			txt += "\n%d: switch to pipe run %d" % [k + 1, branches[k][0] + 1]
+		info.text = txt
+		zone_now = -3
+	elif not card.visible:
+		var nxt := ""
+		if next_stop < list.size():
+			nxt = "Next: %s in %.2f m" % [list[next_stop].name, list[next_stop].off - ride_off]
+		var zz := zone_of(p)
+		info.text = "%s%s\n%s" % [pipe_size(_od_at(p)), ("  ·  " + zones[zz].name) if zz >= 0 else "", nxt]
+		zone_now = -3
+	var fwd_sign := 1.0 if speed >= 0 else -1.0
+	var ahead := c.sample_baked(clampf(ride_off + 0.06 * fwd_sign, 0.0, L))
+	var behind := c.sample_baked(clampf(ride_off - 0.05 * fwd_sign, 0.0, L))
 	puff.global_position = ahead
+	if map_marker:
+		map_marker.global_position = p
 	var pz := zone_of(p)
 	_paint(puff, pz)
-	_zone_hud(pz)
 	var dirv := ahead - behind
 	if dirv.length() < 0.0001:
 		return
@@ -600,6 +843,7 @@ func _ride(dt: float) -> void:
 # ---------- overlay ----------
 func _ui() -> void:
 	var layer := CanvasLayer.new()
+	layer.name = "Overlay"
 	add_child(layer)
 	hud = Label.new()
 	hud.position = Vector2(20, 16)
@@ -617,6 +861,67 @@ func _ui() -> void:
 	info.add_theme_color_override("font_outline_color", Color.BLACK)
 	info.add_theme_constant_override("outline_size", 8)
 	layer.add_child(info)
+
+
+func _minimap() -> void:
+	# top-down map in the corner: the model, every pipe run, and a dot for you (M hides it)
+	var sv := SubViewport.new()
+	sv.size = Vector2i(360, 270)
+	sv.world_3d = get_viewport().world_3d
+	sv.transparent_bg = false
+	map_box = SubViewportContainer.new()
+	map_box.stretch = true
+	map_box.anchor_left = 1.0
+	map_box.anchor_right = 1.0
+	map_box.offset_left = -380
+	map_box.offset_right = -20
+	map_box.offset_top = 20
+	map_box.offset_bottom = 290
+	map_box.add_child(sv)
+	$Overlay.add_child(map_box)
+	var mc := Camera3D.new()
+	mc.projection = Camera3D.PROJECTION_ORTHOGONAL
+	mc.size = maxf(box.size.x, box.size.z) * 1.15
+	mc.position = box.get_center() + Vector3(0, box.size.y + 5.0, 0)
+	mc.rotation_degrees = Vector3(-90, 0, 0)
+	mc.cull_mask = 1 | 2
+	mc.far = box.size.y + 20.0
+	sv.add_child(mc)
+	cam.cull_mask = 1
+	var lines := ImmediateMesh.new()
+	var lm := StandardMaterial3D.new()
+	lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lm.vertex_color_use_as_albedo = true
+	for c in runs:
+		lines.surface_begin(Mesh.PRIMITIVE_LINE_STRIP, lm)
+		var L: float = c.get_baked_length()
+		var off := 0.0
+		while off <= L:
+			var q: Vector3 = c.sample_baked(off)
+			var z := zone_of(q)
+			lines.surface_set_color(Color("#ffffff") if z < 0 else zones[z].color)
+			lines.surface_add_vertex(q + Vector3(0, 0.5, 0))
+			off += 0.05
+		lines.surface_end()
+	var li := MeshInstance3D.new()
+	li.mesh = lines
+	li.layers = 2
+	add_child(li)
+	map_marker = _glow(maxf(box.size.x, box.size.z) * 0.025, Color("#ff2d55"), 2.0)
+	map_marker.layers = 2
+	card = Label.new()
+	card.anchor_left = 0.5
+	card.anchor_right = 0.5
+	card.offset_left = -420
+	card.offset_right = 420
+	card.offset_top = 140
+	card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	card.add_theme_font_size_override("font_size", 30)
+	card.add_theme_color_override("font_color", Color("#ffffff"))
+	card.add_theme_color_override("font_outline_color", Color.BLACK)
+	card.add_theme_constant_override("outline_size", 10)
+	card.visible = false
+	$Overlay.add_child(card)
 
 
 func _save_frame(path: String) -> void:

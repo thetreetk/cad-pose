@@ -18,8 +18,14 @@ godot --path viewer res://walk.tscn -- --model=path/to/system.glb [--zones=zones
 ```
 
 - WASD walk, Shift run, click and move the mouse to look (Esc lets go), E names the part you look at.
-- R hops into the nearest pipe and rides it to the end with the pipes and fittings see-through.
-  J (or R) jumps out beside the pipe, T picks the next pipe run, Space pauses, Q quits.
+- R hops into the nearest pipe and rides it with the pipes and fittings see-through.
+  W rides forward (hold Shift to hurry), S rides back, Space stops and goes. Each fitting or
+  valve the pipe passes is a stop: the ride pauses and names it (DIN EN 10242 fittings are
+  decoded, e.g. "1-1/2" 90° elbow"), with the pipe size and air zone. N / B jump to the next /
+  previous stop. At the end of a run, 1-3 switch into a pipe that branches off there.
+  J jumps out beside the pipe, T picks the next run, M shows or hides the map, Q quits.
+- The map in the corner shows the model from above, every pipe run in its zone colour,
+  and a red dot for you.
 - Pipe runs come from the model itself: straight, thin pieces (or meshes named tube/pipe)
   are chained end to end when their ends are within 22 mm. Condensate lines (water) stay in
   the model but are not ridden: anything named drain, hose or condensate, or thinner than
@@ -34,4 +40,6 @@ godot --path viewer res://walk.tscn -- --model=path/to/system.glb [--zones=zones
 ]}
 ```
 
-The walker is Kenney's CC0 character (`characters/kenney/`).
+The walker is "Mannequiny" by GDQuest and contributors, CC BY 4.0
+(`characters/mannequiny/`, via the Godot demo projects). Kenney's CC0 character is kept
+in `characters/kenney/` as a fallback.
