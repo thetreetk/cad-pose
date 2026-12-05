@@ -20,6 +20,19 @@ func frame(box: AABB) -> void:
 	near = distance / 1000.0
 	far = distance * 100.0
 	_apply()
+	# The sphere fit is safe but loose for long, thin builds: close in while every
+	# corner of the box stays on screen, then leave a margin.
+	var corners: Array[Vector3] = []
+	for i in 8:
+		corners.append(box.get_endpoint(i))
+	for step in 40:
+		distance *= 0.95
+		_apply()
+		if not corners.all(func(c: Vector3) -> bool: return is_position_in_frustum(c)):
+			distance /= 0.95
+			break
+	distance *= 1.08
+	_apply()
 
 
 func _unhandled_input(event: InputEvent) -> void:

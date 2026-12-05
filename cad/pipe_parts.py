@@ -19,12 +19,7 @@ def pipe(length: float, od: float, wall: float) -> cq.Workplane:
 
 def elbow(od: float, wall: float, bend_radius: float, angle: float = 90.0) -> cq.Workplane:
     """Bent pipe: a ring swept around an arc in the XZ plane."""
-    ring = (
-        cq.Workplane("XY")
-        .moveTo(bend_radius, 0)
-        .circle(od / 2)
-        .circle(od / 2 - wall)
-    )
+    ring = cq.Workplane("XY").moveTo(bend_radius, 0).circle(od / 2).circle(od / 2 - wall)
     return ring.revolve(angle, (0, 0, 0), (0, 1, 0))  # axis: the workplane's Y axis
 
 

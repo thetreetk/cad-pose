@@ -9,12 +9,19 @@ replace. Work in progress: see the [roadmap](docs/roadmap.md) and the
 [design book](docs/design/README.md).
 
 <p>
-  <img src="docs/img/system.png" alt="Three drain drops snapped onto one header, in the 3D view" width="58%">
-  <img src="docs/img/prefab.png" alt="One drain drop prefab: tee, riser, ball valve, elbow" width="20%">
+  <img src="docs/img/system.png" alt="Three drain drops snapped onto one header, in the 3D view" width="72%">
+  <img src="docs/img/prefab.png" alt="One drain drop prefab: tee, riser, ball valve, elbow" width="18%">
 </p>
 
 A prefab (one drain drop, right) multiplied and snapped onto a header (left),
 made by `cad/prefab_drain_drop.py` and shown in the Godot viewer.
+
+<p>
+  <img src="docs/img/drawing.png" alt="2D install drawing of the header with numbered balloons" width="90%">
+</p>
+
+The same build as a 2D install drawing (`cad/drawing.py`): 1 tee, 2 riser,
+3 ball valve, 4 elbow, 5 header pipe.
 
 <p>
   <img src="docs/img/estimate.png" alt="Quick estimate screen" width="48%">

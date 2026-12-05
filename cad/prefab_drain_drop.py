@@ -14,7 +14,6 @@ import sys
 from pathlib import Path
 
 import cadquery as cq
-
 from pipe_parts import elbow, pipe
 
 OD, WALL = 21.3, 2.77  # 1/2 in. nominal pipe

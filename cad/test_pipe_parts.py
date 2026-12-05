@@ -1,9 +1,9 @@
 import math
+import shutil
 
 import cadquery as cq
-import pytest
-
 import pipe_parts
+import pytest
 
 
 @pytest.fixture(scope="module")
@@ -43,3 +43,15 @@ def test_prefab_and_system(tmp_path):
     system = cq.importers.importStep(str(tmp_path / "header_system.step"))
     drop = cq.importers.importStep(str(tmp_path / "drop.step"))
     assert len(system.solids().vals()) >= 3 * len(drop.solids().vals())
+
+
+@pytest.mark.skipif(shutil.which("rsvg-convert") is None, reason="needs librsvg")
+def test_drawing_has_balloons(tmp_path):
+    import drawing
+
+    out = tmp_path / "d.png"
+    drawing.main(str(out))
+    from PIL import Image
+
+    img = Image.open(out)
+    assert img.width > img.height > 200
