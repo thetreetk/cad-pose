@@ -40,9 +40,14 @@ godot --path viewer res://walk.tscn -- --model=path/to/system.glb [--zones=zones
 
 ```json
 {"zones": [
-  {"name": "Raw air · hot, wet, oily", "color": "#e1251b", "min": [-3, -1, -3], "max": [3, 4, 3]}
+  {"name": "Raw air · hot, wet, oily", "color": "#e1251b", "min": [-3, -1, -3], "max": [3, 4, 3],
+   "scfm": 100, "psig": 100, "T_F": 160}
 ]}
 ```
+
+`scfm`, `psig` and `T_F` are optional. With them the ride shows how fast the air rushes past:
+free air squeezed by the pressure, grown by the heat, through the pipe's Sch 40 bore (picked
+from the CAD outside diameter). Riding eases in and out: hold W or S and you speed up gently.
 
 You walk as a real-size person so the CAD reads at true scale: an average US man
 (175.4 cm, 5'9") by default, an average US woman (161.3 cm, 5'4") or a generic person;
