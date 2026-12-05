@@ -29,7 +29,7 @@ godot --path viewer res://walk.tscn -- --model=path/to/system.glb [--zones=zones
   and a red dot for you.
 - Pipe runs come from the model itself: pipes, nipples and fittings (anything longer than
   2 cm and under 15 cm across) are chained end to end when their ends are within 22 cm.
-  Runs shorter than 0.3 m (or 40% of a small model) are dropped. Condensate lines (water)
+  Runs shorter than 0.15 m (or 40% of a small model) are dropped, and tanks or vessels are never pipes. Condensate lines (water)
   stay in the model but are not ridden: parts named drain, hose or condensate, or thinner
   than `--min-pipe-mm` (default 15 mm), are left out of the pipe runs.
 - E shows the part number when the model has one (`07_item7_ELBOW-050:1` reads `ELBOW-050`).
