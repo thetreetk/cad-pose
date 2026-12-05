@@ -22,7 +22,8 @@ godot --path viewer res://walk.tscn -- --model=path/to/system.glb [--zones=zones
   own: hold W to walk the pipe forward, S to walk back (Shift hurries). Each fitting or
   valve the pipe passes is a stop: a card names it (DIN EN 10242 fittings are
   decoded, e.g. "1-1/2" 90° elbow"), with the pipe size and air zone. N / B jump to the next /
-  previous stop. At the end of a run, 1-3 switch into a pipe that branches off there.
+  previous stop. Where the pipe splits (a tee, or the end of a run) the screen lists the
+  branches and where they lead; keep walking to stay on your line or press 1-3 to take one.
   J jumps out beside the pipe, T picks the next run, M shows or hides the map, Q quits.
 - The map in the corner shows the model from above, every pipe run in its zone colour,
   and a red dot for you.

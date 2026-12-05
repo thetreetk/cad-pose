@@ -338,8 +338,12 @@ func _runs() -> void:
 	made.sort_custom(func(x, y): return _len(x) > _len(y))
 	for pts in made:
 		var c := Curve3D.new()
+		var last := Vector3.INF
 		for p in pts:
+			if last != Vector3.INF and p.distance_to(last) < 0.002:
+				continue                  # fittings can add back-to-back duplicate points
 			c.add_point(p)
+			last = p
 		c.bake_interval = 0.01
 		runs.append(c)
 	_find_stops()
@@ -499,6 +503,18 @@ func _od_at(p: Vector3) -> float:
 	return best
 
 
+func _branch_label(k: int) -> String:
+	# where a branch leads: the air zone at its far end, else the run number
+	var i: int = branches[k][0]
+	var off: float = branches[k][1]
+	var c: Curve3D = runs[i]
+	var L := c.get_baked_length()
+	var far := c.sample_baked(L if L - off > off else 0.0)
+	var z := zone_of(far)
+	var dest: String = zones[z].name.split(" · ")[0] if z >= 0 else "pipe run %d" % (i + 1)
+	return "%d: take the branch toward %s (%.1f m)" % [k + 1, dest, maxf(L - off, off)]
+
+
 func _branches_here() -> void:
 	# other pipe runs that start or pass within 30 cm of where you are
 	branches.clear()
@@ -508,7 +524,7 @@ func _branches_here() -> void:
 			continue
 		var c: Curve3D = runs[i]
 		var off := c.get_closest_offset(here)
-		if c.sample_baked(off).distance_to(here) < 0.3:
+		if c.sample_baked(off).distance_to(here) < 0.18:
 			branches.append([i, off])
 		if branches.size() >= 3:
 			return
@@ -659,7 +675,7 @@ func _hud_text() -> void:
 		hud.text = "WALK  ·  %s\nWASD walk · click + mouse look · Shift run · E what is this?%s · Q quit" % [title, hop]
 	elif mode == "ride":
 		var c: Curve3D = runs[run_i]
-		hud.text = "RIDE  ·  pipe run %d of %d  ·  %.1f of %.1f m\nhold W to walk the pipe, S to walk back (Shift hurries) · N/B next/previous stop · J jump out · T next run · M map" % [run_i + 1, runs.size(), ride_off, c.get_baked_length()]
+		hud.text = "RIDE  ·  pipe run %d of %d  ·  %.1f of %.1f m\nhold W to walk the pipe, S back (Shift hurries) · 1-3 take a branch where it splits · N/B next/previous stop · J jump out · M map" % [run_i + 1, runs.size(), ride_off, c.get_baked_length()]
 
 
 # ---------- input ----------
@@ -834,11 +850,18 @@ func _ride(dt: float) -> void:
 		_sync_stop()
 	var p := c.sample_baked(ride_off)
 	_hud_text()
+	_branches_here()
 	if ride_off >= L or ride_off <= 0.0:
-		_branches_here()
 		var txt := "End of the line. J jumps out."
 		for k in branches.size():
-			txt += "\n%d: switch to pipe run %d" % [k + 1, branches[k][0] + 1]
+			txt += "\n" + _branch_label(k)
+		info.text = txt
+		zone_now = -3
+	elif not branches.is_empty():
+		# the pipe splits here: keep walking straight on, or press a number to take the branch
+		var txt := "The pipe splits here. Keep walking to stay on this line, or:"
+		for k in branches.size():
+			txt += "\n" + _branch_label(k)
 		info.text = txt
 		zone_now = -3
 	elif not card.visible:
