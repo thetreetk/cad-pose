@@ -22,7 +22,9 @@ const RIDE := 0.35                  # meters per second inside a pipe
 const JOIN := 0.22                  # pipe ends closer than this are treated as joined (fittings)
 const PIPE_WORDS := ["tube", "pipe", "rohr"]
 const CONDENSATE_WORDS := ["kondensat", "condensate", "drain", "hose", "schlauch"]
-const MIN_PIPE_MM := 25.0           # thinner lines are condensate/control lines: drawn, not ridden
+const MIN_PIPE_MM := 15.0           # thinner lines are condensate/control lines: drawn, not ridden (1/2" pipe is 21.3 mm)
+const MIN_RUN := 0.3                # metres: shorter chains are not offered as rides
+const PART_MESHES := 8              # a node with more meshes than this is an assembly, not a part
 const FITTING_WORDS := ["din_en_10242", "fitting", "elbow", "tee", "union", "nipple", "coupling", "bushing", "valve", "layout_pipe", "layout_duct"]
 
 var model: Node3D
@@ -310,19 +312,19 @@ func _runs() -> void:
 			if i != ax:
 				others.append(s[i])
 		var thick: float = others.max()
-		if _has_any(String(model.get_path_to(m)).to_lower(), CONDENSATE_WORDS):
+		if _has_any(_part_path(m), CONDENSATE_WORDS):  # the part's own names, not the kit's ("tank_drain")
 			continue
 		if others.min() < min_d:
 			continue
-		var named := _has_any(String(m.name).to_lower(), PIPE_WORDS)
-		var thin_straight: bool = thick < 0.15 and s[ax] > thick * 5.0
-		if not (thin_straight and (named or s[ax] > 0.1)):
+		# Pipes, nipples and fittings alike: small pieces chained end to end make a run.
+		if thick >= 0.15 or s[ax] < 0.02:
 			continue
 		var c := b.get_center()
 		var h := Vector3.ZERO
 		h[ax] = s[ax] * 0.5
 		segs.append({"a": c - h, "b": c + h, "used": false, "od": thick})
 	segs_all = segs
+	var min_run: float = min(MIN_RUN, 0.4 * box.get_longest_axis_size())  # small kits still get a run
 	var made: Array = []
 	for start in segs:
 		if start.used:
@@ -331,7 +333,7 @@ func _runs() -> void:
 		var pts: Array = [start.a, start.b]
 		_grow(segs, pts, true)
 		_grow(segs, pts, false)
-		if _len(pts) > 0.5:
+		if _len(pts) > min_run:
 			made.append(pts)
 	made.sort_custom(func(x, y): return _len(x) > _len(y))
 	for pts in made:
@@ -341,6 +343,32 @@ func _runs() -> void:
 		c.bake_interval = 0.01
 		runs.append(c)
 	_find_stops()
+
+
+func _part_path(m: Node) -> String:
+	# The names that belong to this part: the mesh and its ancestors up to the first one
+	# that holds a whole assembly (more than PART_MESHES meshes).
+	var out := String(m.name)
+	var n := m.get_parent()
+	while n and n != model:
+		if n.find_children("*", "MeshInstance3D", true, false).size() > PART_MESHES:
+			break
+		out += "/" + String(n.name)
+		n = n.get_parent()
+	return out.to_lower()
+
+
+func _part_label(m: Node) -> String:
+	# "07_item7_ELBOW-050:1" -> "ELBOW-050"; Godot's "TANK-A (11)2" -> "TANK-A".
+	var re := RegEx.create_from_string("^\\d+_item\\d+_(.+?)(:\\d+)?$")
+	var n := m
+	while n and n != model:
+		var hit := re.search(String(n.name))
+		if hit:
+			return hit.get_string(1).replace("_", " ")
+		n = n.get_parent()
+	var clean := RegEx.create_from_string("\\s*\\(\\d+\\)\\d*$|:\\d+$|\\d+$")
+	return clean.sub(String(m.name), "", true).replace("_", " ").strip_edges()
 
 
 func _grow(segs: Array, pts: Array, at_end: bool) -> void:
@@ -727,9 +755,7 @@ func _what_is_this() -> void:
 	if best == null:
 		info.text = "Nothing close. Walk up to a part and look at it."
 		return
-	var n := String(best[0].name).replace("_", " ").strip_edges()
-	var parent := String(best[0].get_parent().name).replace("_", " ")
-	info.text = "%s\n%s  ·  %.1f m away" % [n, parent, best_d]
+	info.text = "%s  ·  %.1f m away" % [_part_label(best[0]), best_d]
 
 
 # ---------- every frame ----------
