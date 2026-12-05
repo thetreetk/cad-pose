@@ -9,6 +9,15 @@ replace. Work in progress: see the [roadmap](docs/roadmap.md) and the
 [design book](docs/design/README.md).
 
 <p>
+  <img src="docs/img/drain_kit_3d.png" alt="A tank drain kit rendered from real fitting CAD: strainer, two ball valves on a tee, galvanized pipe and elbow" width="49%">
+  <img src="docs/img/drain_kit_2d.png" alt="The same drain kit as a 2D install drawing with numbered balloons" width="49%">
+</p>
+
+A tank drain kit built from real fitting CAD (the box stands in for the tank):
+the 3D view with materials, and the 2D install drawing with numbered
+balloons. Rendered from our working build; the code here is catching up.
+
+<p>
   <img src="docs/img/system.png" alt="Three drain drops snapped onto one header, in the 3D view" width="58%">
   <img src="docs/img/prefab.png" alt="One drain drop prefab: tee, riser, ball valve, elbow" width="20%">
 </p>
