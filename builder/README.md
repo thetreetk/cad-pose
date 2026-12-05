@@ -1,6 +1,6 @@
 # builder
 
-The builder core, standard-library Python (numpy for the drawing layout). The first pieces of the
+The builder core, plain Python (numpy only for the drawing layout). The first pieces of the
 [concepts](../docs/concepts.md) in code:
 
 | Module | What |
